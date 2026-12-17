@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+
+# Next.js build output
+frontend/.next/
+frontend/out/
+frontend/build/
+frontend/*.tsbuildinfo
+frontend/next-env.d.ts
+
+# Go build binaries & generated Prisma client
+backend-Go/bin/
+backend-Go/internal/database/db/
+*.exe
+*.test
+*.out
+
+# Environment files (keep .env.example templates only)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
