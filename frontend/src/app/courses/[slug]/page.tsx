@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -11,7 +11,6 @@ import {
   CheckCircle2,
   Circle,
   PlayCircle,
-  Sparkles,
 } from "lucide-react";
 import { Navbar } from "@/components/layout/navbar";
 import {
@@ -99,8 +98,10 @@ export default function CoursePlayerPage() {
     enabled: Boolean(slug),
   });
 
-  const allLessons =
-    data?.course?.sections?.flatMap((s) => s.lessons) || [];
+  const allLessons = useMemo(
+    () => data?.course?.sections?.flatMap((s) => s.lessons) || [],
+    [data?.course?.sections]
+  );
 
   useEffect(() => {
     if (!activeLessonId && allLessons.length > 0) {
@@ -112,16 +113,16 @@ export default function CoursePlayerPage() {
 
   const currentLesson =
     allLessons.find((l) => l.id === activeLessonId) || allLessons[0];
+  const currentLessonId = currentLesson?.id;
+  const savedNoteForCurrent = currentLessonId
+    ? data?.lessonProgress?.[currentLessonId]?.notes || ""
+    : "";
 
   useEffect(() => {
-    if (currentLesson && data?.lessonProgress?.[currentLesson.id]) {
-      setLessonNote(data.lessonProgress[currentLesson.id].notes || "");
-    } else {
-      setLessonNote("");
-    }
+    setLessonNote(savedNoteForCurrent);
     setQuizResult(null);
     setAnswers({});
-  }, [currentLesson?.id]);
+  }, [currentLessonId, savedNoteForCurrent]);
 
   const handleEnroll = async () => {
     if (!user) {
@@ -193,7 +194,7 @@ export default function CoursePlayerPage() {
 
   if (isLoading || !data) {
     return (
-      <div className="min-h-screen flex flex-col">
+      <div className="min-h-screen flex flex-col bg-[#fafafa] dark:bg-[#09090b]">
         <Navbar />
         <div className="p-6 max-w-7xl mx-auto w-full space-y-4">
           <Skeleton className="h-16" />
@@ -207,34 +208,34 @@ export default function CoursePlayerPage() {
   const activeProg = currentLesson ? lessonProgress[currentLesson.id] : undefined;
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col bg-[#fafafa] dark:bg-[#09090b]">
       <Navbar />
       <main className="flex-1 mx-auto max-w-7xl w-full px-4 sm:px-6 py-6 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-zinc-800">
           <div className="flex items-center gap-3">
             <Link
               href="/courses"
-              className="rounded-lg border border-slate-800 bg-slate-900/70 p-2 text-slate-300 hover:text-white"
+              className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-2 text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white"
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-bold text-white">
+                <h1 className="text-xl sm:text-2xl font-semibold text-zinc-950 dark:text-white">
                   {course.title}
                 </h1>
                 <DifficultyBadge difficulty={course.difficulty} />
               </div>
-              <p className="text-xs text-slate-400">{course.subtitle}</p>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">{course.subtitle}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
             {enrollment ? (
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-300">
+              <div className="flex items-center gap-2 rounded-lg border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
                 <span>Progress: {Math.round(enrollment.progressPct)}%</span>
                 {enrollment.certificateId && (
-                  <span className="flex items-center gap-1 font-mono text-amber-300">
+                  <span className="flex items-center gap-1 font-mono text-amber-600 dark:text-amber-300">
                     <Award className="h-3.5 w-3.5" /> {enrollment.certificateId}
                   </span>
                 )}
@@ -248,12 +249,12 @@ export default function CoursePlayerPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Curriculum Sidebar */}
           <Card className="lg:col-span-4 p-4 space-y-4 h-fit">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+            <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
               Course Curriculum
             </h2>
             {course.sections.map((sec) => (
-              <div key={sec.id} className="space-y-1.5">
-                <div className="text-xs font-semibold text-indigo-300 px-1">
+              <div key={sec.id} className="space-y-1">
+                <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 px-1 py-1">
                   {sec.title}
                 </div>
                 {sec.lessons.map((l) => {
@@ -262,22 +263,23 @@ export default function CoursePlayerPage() {
                   return (
                     <button
                       key={l.id}
+                      type="button"
                       onClick={() => setActiveLessonId(l.id)}
                       className={`w-full flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs transition cursor-pointer ${
                         active
-                          ? "bg-indigo-600/20 border border-indigo-500/50 text-white"
-                          : "hover:bg-slate-900 text-slate-300 border border-transparent"
+                          ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 font-medium"
+                          : "hover:bg-zinc-100 dark:hover:bg-zinc-900 text-zinc-700 dark:text-zinc-300"
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         {done ? (
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                         ) : (
-                          <Circle className="h-3.5 w-3.5 text-slate-600 shrink-0" />
+                          <Circle className="h-3.5 w-3.5 opacity-40 shrink-0" />
                         )}
                         <span className="truncate">{l.title}</span>
                       </div>
-                      <span className="text-[10px] font-mono text-slate-500 shrink-0">
+                      <span className="text-[10px] font-mono opacity-60 shrink-0">
                         {l.durationMin}m
                       </span>
                     </button>
@@ -291,10 +293,10 @@ export default function CoursePlayerPage() {
           <div className="lg:col-span-8 space-y-5">
             {currentLesson && (
               <Card className="p-6 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800 pb-4">
                   <div>
                     <Badge variant="info">{currentLesson.type}</Badge>
-                    <h2 className="mt-2 text-xl font-bold text-white">
+                    <h2 className="mt-2 text-xl font-semibold text-zinc-950 dark:text-white">
                       {currentLesson.title}
                     </h2>
                   </div>
@@ -308,7 +310,7 @@ export default function CoursePlayerPage() {
                     >
                       <Bookmark
                         className={`h-3.5 w-3.5 ${
-                          activeProg?.bookmarked ? "fill-amber-400 text-amber-400" : ""
+                          activeProg?.bookmarked ? "fill-amber-500 text-amber-500" : ""
                         }`}
                       />
                       Bookmark
@@ -327,18 +329,18 @@ export default function CoursePlayerPage() {
                 </div>
 
                 {currentLesson.type === "VIDEO" && (
-                  <div className="rounded-xl border border-slate-800 bg-gradient-to-br from-slate-900 to-[#060912] p-8 flex flex-col items-center justify-center text-center">
-                    <PlayCircle className="h-12 w-12 text-indigo-400 mb-2" />
-                    <p className="text-sm font-semibold text-white">
+                  <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/70 p-8 flex flex-col items-center justify-center text-center">
+                    <PlayCircle className="h-11 w-11 text-blue-600 dark:text-blue-400 mb-2" />
+                    <p className="text-sm font-semibold text-zinc-950 dark:text-white">
                       Interactive Architecture Walkthrough ({currentLesson.durationMin} min)
                     </p>
-                    <p className="text-xs text-slate-400 mt-1">
-                      Video stream & synchronized architecture notes ready.
+                    <p className="text-xs text-zinc-500 mt-1">
+                      Video stream &amp; synchronized architecture notes ready.
                     </p>
                   </div>
                 )}
 
-                <div className="prose prose-invert prose-sm max-w-none whitespace-pre-wrap text-slate-300 leading-relaxed">
+                <div className="text-sm max-w-none whitespace-pre-wrap text-zinc-700 dark:text-zinc-300 leading-relaxed">
                   {currentLesson.content}
                 </div>
 
@@ -346,11 +348,10 @@ export default function CoursePlayerPage() {
                 {(currentLesson.quizzes || []).map((quiz) => (
                   <div
                     key={quiz.id}
-                    className="rounded-xl border border-indigo-500/30 bg-indigo-950/15 p-5 space-y-4"
+                    className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 p-5 space-y-4"
                   >
                     <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                        <Sparkles className="h-4 w-4 text-indigo-400" />
+                      <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">
                         {quiz.title}
                       </h3>
                       <Badge>Pass: {quiz.passingScore}%</Badge>
@@ -358,7 +359,7 @@ export default function CoursePlayerPage() {
 
                     {quiz.questions.map((q, qIdx) => (
                       <div key={q.id} className="space-y-2">
-                        <p className="text-xs font-semibold text-slate-200">
+                        <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
                           {qIdx + 1}. {q.prompt}
                         </p>
                         <div className="space-y-1.5">
@@ -367,13 +368,14 @@ export default function CoursePlayerPage() {
                             return (
                               <button
                                 key={optIdx}
+                                type="button"
                                 onClick={() =>
                                   setAnswers((a) => ({ ...a, [q.id]: optIdx }))
                                 }
                                 className={`w-full text-left rounded-lg border px-3 py-2 text-xs transition cursor-pointer ${
                                   selected
-                                    ? "border-indigo-500 bg-indigo-500/20 text-white"
-                                    : "border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-700"
+                                    ? "border-blue-600 bg-blue-50 text-blue-950 dark:border-blue-500 dark:bg-blue-500/15 dark:text-white font-medium"
+                                    : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700"
                                 }`}
                               >
                                 {opt}
@@ -382,7 +384,7 @@ export default function CoursePlayerPage() {
                           })}
                         </div>
                         {quizResult && (
-                          <p className="text-[11px] text-emerald-300 bg-emerald-950/30 rounded p-2">
+                          <p className="text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 rounded p-2">
                             Explanation: {q.explanation}
                           </p>
                         )}
@@ -403,8 +405,8 @@ export default function CoursePlayerPage() {
                 ))}
 
                 {/* Lesson Notes */}
-                <div className="border-t border-slate-800 pt-4 space-y-2">
-                  <label className="text-xs font-semibold text-slate-300 block">
+                <div className="border-t border-zinc-200 dark:border-zinc-800 pt-4 space-y-2">
+                  <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block">
                     Personal Lesson Notes
                   </label>
                   <textarea
@@ -412,11 +414,11 @@ export default function CoursePlayerPage() {
                     value={lessonNote}
                     onChange={(e) => setLessonNote(e.target.value)}
                     placeholder="Capture key takeaways from this lesson..."
-                    className="w-full rounded-lg border border-slate-800 bg-slate-950 p-2.5 text-xs text-white"
+                    className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-2.5 text-xs text-zinc-950 dark:text-white focus:border-blue-500 focus:outline-none"
                   />
                   <Button
                     size="sm"
-                    variant="secondary"
+                    variant="outline"
                     onClick={() => updateProgress({ notes: lessonNote })}
                   >
                     Save Notes

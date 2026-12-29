@@ -20,6 +20,9 @@ interface InstructorCourse {
   sections?: { lessons?: unknown[] }[];
 }
 
+const inputCls =
+  "w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-950 dark:text-white focus:border-blue-500 focus:outline-none";
+
 export default function InstructorPage() {
   const user = useAuthStore((s) => s.user);
   const pushToast = useToastStore((s) => s.push);
@@ -73,18 +76,22 @@ export default function InstructorPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col bg-[#fafafa] dark:bg-[#09090b]">
       <Navbar />
       <main className="flex-1 mx-auto max-w-6xl w-full px-4 sm:px-6 py-10 space-y-8">
-        <div>
-          <Badge variant="success" className="mb-2">Instructor Studio</Badge>
-          <h1 className="text-3xl font-bold text-white">Course Authoring & Analytics</h1>
+        <div className="pb-4 border-b border-zinc-200 dark:border-zinc-800">
+          <Badge variant="success" className="mb-2">
+            Instructor Studio
+          </Badge>
+          <h1 className="text-3xl font-semibold tracking-[-0.025em] text-zinc-950 dark:text-white">
+            Course Authoring &amp; Analytics
+          </h1>
         </div>
 
         {!isAllowed ? (
-          <Card className="p-6 text-sm text-slate-300">
-            Requires <span className="font-mono text-indigo-400">INSTRUCTOR</span> role. Sign in with the Demo Instructor account on{" "}
-            <Link href="/login" className="text-indigo-400 underline">
+          <Card className="p-6 text-sm text-zinc-600 dark:text-zinc-300">
+            Requires <span className="font-mono text-blue-600 dark:text-blue-400">INSTRUCTOR</span> role. Sign in with the Demo Instructor account on{" "}
+            <Link href="/login" className="text-blue-600 dark:text-blue-400 underline">
               Login
             </Link>
             .
@@ -92,8 +99,8 @@ export default function InstructorPage() {
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <Card className="lg:col-span-5 p-6">
-              <h2 className="text-base font-bold text-white mb-4 flex items-center gap-2">
-                <Plus className="h-4 w-4 text-indigo-400" />
+              <h2 className="text-base font-semibold text-zinc-950 dark:text-white mb-4 flex items-center gap-2">
+                <Plus className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                 Create New Course
               </h2>
               <form onSubmit={handleCreate} className="space-y-3 text-xs">
@@ -102,26 +109,26 @@ export default function InstructorPage() {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Course Title"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                  className={inputCls}
                 />
                 <input
                   required
                   value={subtitle}
                   onChange={(e) => setSubtitle(e.target.value)}
                   placeholder="Subtitle"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                  className={inputCls}
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <input
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
                     placeholder="Category"
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                    className={inputCls}
                   />
                   <select
                     value={difficulty}
                     onChange={(e) => setDifficulty(e.target.value)}
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                    className={inputCls}
                   >
                     <option value="EASY">EASY</option>
                     <option value="MEDIUM">MEDIUM</option>
@@ -134,7 +141,7 @@ export default function InstructorPage() {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Course syllabus & objectives..."
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white"
+                  className={inputCls}
                 />
                 <Button type="submit" className="w-full" disabled={creating}>
                   {creating ? "Publishing..." : "Publish Course"}
@@ -143,27 +150,35 @@ export default function InstructorPage() {
             </Card>
 
             <div className="lg:col-span-7 space-y-3">
-              <h2 className="text-base font-bold text-white">Your Published Courses ({courses.length})</h2>
+              <h2 className="text-base font-semibold text-zinc-950 dark:text-white">
+                Your Published Courses ({courses.length})
+              </h2>
               {courses.map((c) => {
                 const lessons = (c.sections || []).reduce(
                   (acc, s) => acc + (s.lessons?.length || 0),
                   0
                 );
                 return (
-                  <Card key={c.id} className="p-4 flex items-center justify-between gap-4">
+                  <Card
+                    key={c.id}
+                    className="p-4 flex items-center justify-between gap-4"
+                  >
                     <div>
                       <div className="flex items-center gap-2">
-                        <BookOpen className="h-4 w-4 text-indigo-400" />
-                        <Link href={`/courses/${c.slug}`} className="font-bold text-white hover:text-indigo-300">
+                        <BookOpen className="h-4 w-4 text-zinc-500" />
+                        <Link
+                          href={`/courses/${c.slug}`}
+                          className="font-semibold text-zinc-950 dark:text-white hover:text-blue-600 dark:hover:text-blue-400"
+                        >
                           {c.title}
                         </Link>
                       </div>
-                      <p className="text-xs text-slate-400 mt-1">
-                        {c.category} • {c.difficulty} • {lessons} lessons
+                      <p className="text-xs text-zinc-500 mt-1">
+                        {c.category} · {c.difficulty} · {lessons} lessons
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 text-xs text-slate-300 font-mono">
-                      <Users className="h-4 w-4 text-emerald-400" />
+                    <div className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300 font-mono">
+                      <Users className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                       {c.enrollments?.length || 0} students
                     </div>
                   </Card>

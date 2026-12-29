@@ -90,21 +90,21 @@ export function RbacManagementTab() {
 
   return (
     <div className="space-y-6">
-      {/* Role Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+      {/* Role Summary Strip */}
+      <div className="grid grid-cols-2 md:grid-cols-5 divide-y md:divide-y-0 md:divide-x divide-zinc-200 dark:divide-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] overflow-hidden">
         {data.roles.map((r) => {
           const locked = (r === "ADMIN" || r === "SUPER_ADMIN") && !isSuperAdmin;
           return (
-            <Card key={r} className="p-4 space-y-1.5">
+            <div key={r} className="p-4 space-y-1.5">
               <div className="flex items-center justify-between">
                 <Badge
                   variant={
                     r === "SUPER_ADMIN"
                       ? "danger"
                       : r === "ADMIN"
-                      ? "purple"
-                      : r === "INSTRUCTOR"
                       ? "info"
+                      : r === "INSTRUCTOR"
+                      ? "success"
                       : r === "PREMIUM_USER"
                       ? "warning"
                       : "default"
@@ -112,28 +112,28 @@ export function RbacManagementTab() {
                 >
                   {r}
                 </Badge>
-                {locked && <Lock className="h-3.5 w-3.5 text-slate-500" />}
+                {locked && <Lock className="h-3.5 w-3.5 text-zinc-400" />}
               </div>
-              <div className="text-xl font-bold font-mono text-white">
+              <div className="text-lg font-semibold font-mono text-zinc-950 dark:text-white tabular-nums">
                 {data.roleCounts[r] ?? 0} users
               </div>
-              <div className="text-[11px] text-slate-400">
-                {(data.matrix[r] || []).length} active permissions
+              <div className="text-[11px] text-zinc-500">
+                {(data.matrix[r] || []).length} permissions
               </div>
-            </Card>
+            </div>
           );
         })}
       </div>
 
       {/* Interactive Permission Matrix */}
       <Card className="overflow-hidden">
-        <div className="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div className="p-4 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-white flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-indigo-400" />
+            <h2 className="text-sm font-semibold text-zinc-950 dark:text-white flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               Role-Based Access Control (RBAC) Matrix
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
               Toggle capabilities per role in PostgreSQL. Modifying ADMIN or SUPER_ADMIN grants requires SUPER_ADMIN clearance.
             </p>
           </div>
@@ -144,7 +144,7 @@ export function RbacManagementTab() {
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-800 bg-slate-900/80 text-slate-400 uppercase text-[11px]">
+            <thead className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/70 text-zinc-500 font-mono uppercase text-[10px]">
               <tr>
                 <th className="py-3 px-4">Permission Key</th>
                 <th className="py-3 px-4">Description</th>
@@ -155,13 +155,16 @@ export function RbacManagementTab() {
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70">
+            <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
               {data.permissions.map((perm) => (
-                <tr key={perm.id} className="hover:bg-slate-900/40">
-                  <td className="py-3 px-4 font-mono text-indigo-300 font-semibold">
+                <tr
+                  key={perm.id}
+                  className="hover:bg-zinc-50/80 dark:hover:bg-zinc-900/40 transition-colors"
+                >
+                  <td className="py-3 px-4 font-mono text-blue-600 dark:text-blue-400 font-semibold">
                     {perm.key}
                   </td>
-                  <td className="py-3 px-4 text-slate-400 max-w-xs">
+                  <td className="py-3 px-4 text-zinc-600 dark:text-zinc-400 max-w-xs">
                     {perm.description}
                   </td>
                   {data.roles.map((r) => {
@@ -171,6 +174,7 @@ export function RbacManagementTab() {
                     return (
                       <td key={r} className="py-3 px-3 text-center">
                         <button
+                          type="button"
                           disabled={locked || savingRole === r}
                           onClick={() => togglePermission(r, perm.key)}
                           title={
@@ -180,8 +184,8 @@ export function RbacManagementTab() {
                           }
                           className={`inline-flex h-6 w-6 items-center justify-center rounded-md border transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                             checked
-                              ? "border-emerald-500/60 bg-emerald-500/20 text-emerald-300"
-                              : "border-slate-700 bg-slate-900 text-slate-600 hover:border-slate-500"
+                              ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/50 dark:bg-emerald-500/15 dark:text-emerald-400"
+                              : "border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-400 hover:border-zinc-400 dark:hover:border-zinc-500"
                           }`}
                         >
                           {checked && <Check className="h-3.5 w-3.5" />}
@@ -198,8 +202,8 @@ export function RbacManagementTab() {
 
       {/* Create New Permission */}
       <Card className="p-5">
-        <h3 className="text-sm font-bold text-white mb-3 flex items-center gap-2">
-          <KeyRound className="h-4 w-4 text-indigo-400" />
+        <h3 className="text-sm font-semibold text-zinc-950 dark:text-white mb-3 flex items-center gap-2">
+          <KeyRound className="h-4 w-4 text-zinc-500" />
           Register Custom RBAC Permission
         </h3>
         <form onSubmit={createPermission} className="flex flex-wrap gap-3 text-xs">
@@ -208,14 +212,14 @@ export function RbacManagementTab() {
             value={newKey}
             onChange={(e) => setNewKey(e.target.value)}
             placeholder="e.g. billing:refund"
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white font-mono w-52"
+            className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-zinc-950 dark:text-white font-mono w-52 focus:border-blue-500 focus:outline-none"
           />
           <input
             required
             value={newDesc}
             onChange={(e) => setNewDesc(e.target.value)}
             placeholder="Human-readable permission description..."
-            className="flex-1 min-w-[240px] rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+            className="flex-1 min-w-[240px] rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-zinc-950 dark:text-white focus:border-blue-500 focus:outline-none"
           />
           <Button type="submit" size="sm">
             <Plus className="h-3.5 w-3.5" /> Add Permission

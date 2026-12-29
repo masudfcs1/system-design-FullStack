@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Award, Bell, CheckCircle2, Settings, User } from "lucide-react";
+import { Bell, CheckCircle2, Settings, User } from "lucide-react";
 import { Navbar } from "@/components/layout/navbar";
 import { Badge, Button, Card } from "@/components/ui/primitives";
 import { apiFetch } from "@/lib/api";
@@ -29,6 +29,9 @@ interface ProfilePayload {
     weeklyGoalProblems: number;
   };
 }
+
+const inputCls =
+  "w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-950 dark:text-white focus:border-blue-500 focus:outline-none";
 
 export default function ProfilePage() {
   const user = useAuthStore((s) => s.user);
@@ -85,7 +88,10 @@ export default function ProfilePage() {
           company,
           bio,
           experienceLevel,
-          skills: skillsStr.split(",").map((s) => s.trim()).filter(Boolean),
+          skills: skillsStr
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
           isPublic,
           dailyGoalMinutes: dailyGoal,
         }),
@@ -103,12 +109,16 @@ export default function ProfilePage() {
 
   if (!user) {
     return (
-      <div className="min-h-screen flex flex-col">
+      <div className="min-h-screen flex flex-col bg-[#fafafa] dark:bg-[#09090b]">
         <Navbar />
         <main className="flex-1 flex items-center justify-center p-6">
           <Card className="p-8 text-center space-y-3">
-            <h1 className="text-lg font-bold text-white">Profile & Account Settings</h1>
-            <Link href="/login"><Button>Sign In</Button></Link>
+            <h1 className="text-lg font-semibold text-zinc-950 dark:text-white">
+              Profile &amp; Account Settings
+            </h1>
+            <Link href="/login">
+              <Button>Sign In</Button>
+            </Link>
           </Card>
         </main>
       </div>
@@ -116,18 +126,21 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col bg-[#fafafa] dark:bg-[#09090b]">
       <Navbar />
       <main className="flex-1 mx-auto max-w-5xl w-full px-4 sm:px-6 py-10 grid grid-cols-1 lg:grid-cols-12 gap-6">
         <Card className="lg:col-span-7 p-6 space-y-5">
-          <div className="flex items-center justify-between">
-            <h1 className="text-xl font-bold text-white flex items-center gap-2">
-              <Settings className="h-5 w-5 text-indigo-400" />
-              Account & Profile Settings
+          <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 pb-4">
+            <h1 className="text-lg font-semibold text-zinc-950 dark:text-white flex items-center gap-2">
+              <Settings className="h-4 w-4 text-zinc-500" />
+              Account &amp; Profile Settings
             </h1>
             {username && (
-              <Link href={`/u/${username}`} className="text-xs text-indigo-400 hover:underline">
-                View Public Profile →
+              <Link
+                href={`/u/${username}`}
+                className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                Public Profile →
               </Link>
             )}
           </div>
@@ -135,43 +148,43 @@ export default function ProfilePage() {
           <form onSubmit={handleSave} className="space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-slate-400 block mb-1">Full Name</label>
+                <label className="text-zinc-500 block mb-1">Full Name</label>
                 <input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                  className={inputCls}
                 />
               </div>
               <div>
-                <label className="text-slate-400 block mb-1">Username</label>
+                <label className="text-zinc-500 block mb-1">Username</label>
                 <input
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white font-mono"
+                  className={`${inputCls} font-mono`}
                 />
               </div>
               <div>
-                <label className="text-slate-400 block mb-1">Role / Title</label>
+                <label className="text-zinc-500 block mb-1">Role / Title</label>
                 <input
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                  className={inputCls}
                 />
               </div>
               <div>
-                <label className="text-slate-400 block mb-1">Company</label>
+                <label className="text-zinc-500 block mb-1">Company</label>
                 <input
                   value={company}
                   onChange={(e) => setCompany(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                  className={inputCls}
                 />
               </div>
               <div>
-                <label className="text-slate-400 block mb-1">Experience Level</label>
+                <label className="text-zinc-500 block mb-1">Experience Level</label>
                 <select
                   value={experienceLevel}
                   onChange={(e) => setExperienceLevel(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                  className={inputCls}
                 >
                   <option value="BEGINNER">BEGINNER</option>
                   <option value="INTERMEDIATE">INTERMEDIATE</option>
@@ -180,36 +193,36 @@ export default function ProfilePage() {
                 </select>
               </div>
               <div>
-                <label className="text-slate-400 block mb-1">Daily Goal (minutes)</label>
+                <label className="text-zinc-500 block mb-1">Daily Goal (minutes)</label>
                 <input
                   type="number"
                   value={dailyGoal}
                   onChange={(e) => setDailyGoal(Number(e.target.value) || 30)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                  className={inputCls}
                 />
               </div>
             </div>
 
             <div>
-              <label className="text-slate-400 block mb-1">Skills (comma-separated)</label>
+              <label className="text-zinc-500 block mb-1">Skills (comma-separated)</label>
               <input
                 value={skillsStr}
                 onChange={(e) => setSkillsStr(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                className={inputCls}
               />
             </div>
 
             <div>
-              <label className="text-slate-400 block mb-1">Engineering Bio</label>
+              <label className="text-zinc-500 block mb-1">Engineering Bio</label>
               <textarea
                 rows={3}
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white"
+                className={inputCls}
               />
             </div>
 
-            <label className="flex items-center gap-2 text-slate-300 cursor-pointer">
+            <label className="flex items-center gap-2 text-zinc-700 dark:text-zinc-300 cursor-pointer">
               <input
                 type="checkbox"
                 checked={isPublic}
@@ -225,34 +238,37 @@ export default function ProfilePage() {
         <div className="lg:col-span-5 space-y-5">
           <Card className="p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                <Bell className="h-4 w-4 text-amber-400" />
+              <h2 className="text-sm font-semibold text-zinc-950 dark:text-white flex items-center gap-2">
+                <Bell className="h-4 w-4 text-amber-500" />
                 Notifications
               </h2>
               <button
+                type="button"
                 onClick={async () => {
                   await apiFetch("/profile/notifications/read-all", { method: "POST" });
                   void queryClient.invalidateQueries({ queryKey: ["my-notifications"] });
                 }}
-                className="text-[11px] text-indigo-400 hover:underline cursor-pointer"
+                className="text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
               >
                 Mark all read
               </button>
             </div>
             <div className="space-y-2 max-h-72 overflow-y-auto">
               {notifications.length === 0 ? (
-                <p className="text-xs text-slate-500">All caught up.</p>
+                <p className="text-xs text-zinc-500">All caught up.</p>
               ) : (
                 notifications.map((n) => (
                   <div
                     key={n.id}
                     className={`rounded-lg border p-3 text-xs ${
                       n.read
-                        ? "border-slate-800 bg-slate-900/40 text-slate-400"
-                        : "border-indigo-500/40 bg-indigo-950/20 text-slate-200"
+                        ? "border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/40 text-zinc-500 dark:text-zinc-400"
+                        : "border-blue-200 dark:border-blue-500/35 bg-blue-50/70 dark:bg-blue-500/10 text-zinc-800 dark:text-zinc-200"
                     }`}
                   >
-                    <div className="font-semibold text-white">{n.title}</div>
+                    <div className="font-semibold text-zinc-950 dark:text-white">
+                      {n.title}
+                    </div>
                     <p className="mt-0.5 text-[11px]">{n.message}</p>
                   </div>
                 ))
@@ -261,12 +277,12 @@ export default function ProfilePage() {
           </Card>
 
           <Card className="p-5 space-y-2 text-xs">
-            <div className="flex items-center gap-2 font-bold text-white">
-              <User className="h-4 w-4 text-indigo-400" /> Security & Role
+            <div className="flex items-center gap-2 font-semibold text-zinc-950 dark:text-white">
+              <User className="h-4 w-4 text-zinc-500" /> Security &amp; Role
             </div>
-            <p className="text-slate-400">Email: {data?.email}</p>
-            <div className="flex items-center gap-2">
-              <Badge variant="purple">{user.role}</Badge>
+            <p className="text-zinc-500">Email: {data?.email}</p>
+            <div className="flex items-center gap-2 pt-1">
+              <Badge variant="info">{user.role}</Badge>
               {data?.emailVerified && (
                 <Badge variant="success">
                   <CheckCircle2 className="h-3 w-3" /> Verified

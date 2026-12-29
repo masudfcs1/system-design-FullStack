@@ -29,6 +29,9 @@ export interface AIUsageRow {
   createdAt: string;
 }
 
+const inputCls =
+  "w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:border-blue-500 focus:outline-none";
+
 export function AIManagementTab({
   configs,
   usageLogs,
@@ -70,21 +73,21 @@ export function AIManagementTab({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <div className="lg:col-span-7 space-y-4">
-        <h2 className="text-sm font-bold text-white flex items-center gap-2">
-          <Bot className="h-4 w-4 text-indigo-400" />
-          AI Models, Prompts & Usage Limits
+    <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+      <div className="xl:col-span-7 space-y-4">
+        <h2 className="text-sm font-semibold text-zinc-950 dark:text-white flex items-center gap-2">
+          <Bot className="h-4 w-4 text-zinc-500" />
+          AI Models, Prompts &amp; Usage Limits
         </h2>
         {configs.map((cfg) => {
           const row = getRow(cfg);
           return (
             <Card key={cfg.id} className="p-5 space-y-3 text-xs">
               <div className="flex items-center justify-between">
-                <span className="font-mono font-bold text-indigo-300 text-sm">
+                <span className="font-mono font-semibold text-blue-600 dark:text-blue-400 text-sm">
                   {cfg.key}
                 </span>
-                <label className="flex items-center gap-2 text-slate-300 cursor-pointer">
+                <label className="flex items-center gap-2 text-zinc-700 dark:text-zinc-300 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={row.isEnabled}
@@ -93,13 +96,13 @@ export function AIManagementTab({
                   Enabled
                 </label>
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div>
-                  <label className="text-slate-400 block mb-1">Provider</label>
+                  <label className="text-zinc-500 block mb-1">Provider</label>
                   <select
                     value={row.provider}
                     onChange={(e) => setField(cfg, { provider: e.target.value })}
-                    className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-white"
+                    className={inputCls}
                   >
                     <option value="DETERMINISTIC">DETERMINISTIC</option>
                     <option value="OPENAI">OPENAI</option>
@@ -107,32 +110,32 @@ export function AIManagementTab({
                   </select>
                 </div>
                 <div>
-                  <label className="text-slate-400 block mb-1">Model Name</label>
+                  <label className="text-zinc-500 block mb-1">Model Name</label>
                   <input
                     value={row.modelName}
                     onChange={(e) => setField(cfg, { modelName: e.target.value })}
-                    className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-white font-mono"
+                    className={`${inputCls} font-mono`}
                   />
                 </div>
                 <div>
-                  <label className="text-slate-400 block mb-1">Daily Limit/User</label>
+                  <label className="text-zinc-500 block mb-1">Daily Limit/User</label>
                   <input
                     type="number"
                     value={row.dailyLimitPerUsr}
                     onChange={(e) =>
                       setField(cfg, { dailyLimitPerUsr: Number(e.target.value) || 10 })
                     }
-                    className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-white"
+                    className={inputCls}
                   />
                 </div>
               </div>
               <div>
-                <label className="text-slate-400 block mb-1">System Prompt</label>
+                <label className="text-zinc-500 block mb-1">System Prompt</label>
                 <textarea
                   rows={2}
                   value={row.systemPrompt}
                   onChange={(e) => setField(cfg, { systemPrompt: e.target.value })}
-                  className="w-full rounded border border-slate-700 bg-slate-950 p-2 text-white"
+                  className={inputCls}
                 />
               </div>
               <Button size="sm" onClick={() => saveConfig(cfg)}>
@@ -143,25 +146,27 @@ export function AIManagementTab({
         })}
       </div>
 
-      <Card className="lg:col-span-5 p-5 space-y-3">
-        <h2 className="text-sm font-bold text-white">AI Usage & Cost Telemetry</h2>
+      <Card className="xl:col-span-5 p-5 space-y-3">
+        <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">
+          AI Usage &amp; Cost Telemetry
+        </h2>
         {usageLogs.length === 0 ? (
-          <p className="text-xs text-slate-400">
+          <p className="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
             No external OpenAI/Gemini calls logged yet. Platform is safely operating in transparent Deterministic Analyzer mode unless API keys are configured.
           </p>
         ) : (
-          <div className="space-y-2 max-h-[420px] overflow-y-auto text-xs">
+          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80 max-h-[420px] overflow-y-auto text-xs">
             {usageLogs.map((l) => (
               <div
                 key={l.id}
-                className="rounded-lg border border-slate-800 bg-slate-900/60 p-2.5 flex items-center justify-between"
+                className="py-2.5 flex items-center justify-between gap-2"
               >
                 <div>
-                  <div className="font-mono text-white">
-                    {l.provider} • {l.modelName}
+                  <div className="font-mono text-zinc-900 dark:text-zinc-100">
+                    {l.provider} · {l.modelName}
                   </div>
-                  <div className="text-[10px] text-slate-400">
-                    {l.feature} • {l.promptTokens + l.outputTokens} tokens
+                  <div className="text-[11px] text-zinc-500">
+                    {l.feature} · {l.promptTokens + l.outputTokens} tokens
                   </div>
                 </div>
                 <Badge variant={l.status === "SUCCESS" ? "success" : "danger"}>
@@ -240,10 +245,10 @@ export function PlatformManagementTab({
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <Card className="p-5 space-y-4">
-          <h2 className="text-sm font-bold text-white flex items-center gap-2">
-            <Tag className="h-4 w-4 text-indigo-400" /> Coupons & Promotions
+          <h2 className="text-sm font-semibold text-zinc-950 dark:text-white flex items-center gap-2">
+            <Tag className="h-4 w-4 text-zinc-500" /> Coupons &amp; Promotions
           </h2>
           <form onSubmit={createCoupon} className="flex gap-2 text-xs">
             <input
@@ -251,26 +256,30 @@ export function PlatformManagementTab({
               value={couponCode}
               onChange={(e) => setCouponCode(e.target.value)}
               placeholder="COUPON25"
-              className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white uppercase font-mono"
+              className={`${inputCls} flex-1 uppercase font-mono`}
             />
             <input
               type="number"
               value={couponPct}
               onChange={(e) => setCouponPct(Number(e.target.value))}
-              className="w-20 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+              className="w-20 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-950 dark:text-white"
             />
-            <Button type="submit" size="sm">Create</Button>
+            <Button type="submit" size="sm">
+              Create
+            </Button>
           </form>
-          <div className="space-y-2 text-xs">
+          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80 text-xs">
             {coupons.map((c) => (
               <div
                 key={c.id}
-                className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 font-mono"
+                className="flex items-center justify-between py-2.5 font-mono"
               >
                 <div>
-                  <span className="text-indigo-300 font-bold">{c.code}</span>{" "}
-                  <span className="text-slate-400">
-                    ({c.discountPct}% OFF • {c.usedCount}/{c.maxUses})
+                  <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                    {c.code}
+                  </span>{" "}
+                  <span className="text-zinc-500">
+                    ({c.discountPct}% OFF · {c.usedCount}/{c.maxUses})
                   </span>
                 </div>
                 <Button
@@ -286,8 +295,8 @@ export function PlatformManagementTab({
         </Card>
 
         <Card className="p-5 space-y-4">
-          <h2 className="text-sm font-bold text-white flex items-center gap-2">
-            <Megaphone className="h-4 w-4 text-amber-400" /> Global Announcements
+          <h2 className="text-sm font-semibold text-zinc-950 dark:text-white flex items-center gap-2">
+            <Megaphone className="h-4 w-4 text-amber-500" /> Global Announcements
           </h2>
           <form onSubmit={createAnnouncement} className="space-y-2 text-xs">
             <input
@@ -295,26 +304,30 @@ export function PlatformManagementTab({
               value={annTitle}
               onChange={(e) => setAnnTitle(e.target.value)}
               placeholder="Announcement title"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+              className={inputCls}
             />
             <input
               required
               value={annMsg}
               onChange={(e) => setAnnMsg(e.target.value)}
               placeholder="Message shown on learner dashboards..."
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+              className={inputCls}
             />
-            <Button type="submit" size="sm">Publish Announcement</Button>
+            <Button type="submit" size="sm">
+              Publish Announcement
+            </Button>
           </form>
-          <div className="space-y-2 text-xs">
+          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80 text-xs">
             {announcements.map((a) => (
               <div
                 key={a.id}
-                className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/60 p-2.5"
+                className="flex items-center justify-between gap-2 py-2.5"
               >
                 <div>
-                  <div className="font-semibold text-white">{a.title}</div>
-                  <p className="text-slate-400 text-[11px]">{a.message}</p>
+                  <div className="font-semibold text-zinc-950 dark:text-white">
+                    {a.title}
+                  </div>
+                  <p className="text-zinc-500 text-[11px]">{a.message}</p>
                 </div>
                 <Button
                   size="sm"
@@ -329,19 +342,21 @@ export function PlatformManagementTab({
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <Card className="p-5 space-y-3">
-          <h2 className="text-sm font-bold text-white flex items-center gap-2">
-            <LifeBuoy className="h-4 w-4 text-sky-400" /> Support Tickets ({tickets.length})
+          <h2 className="text-sm font-semibold text-zinc-950 dark:text-white flex items-center gap-2">
+            <LifeBuoy className="h-4 w-4 text-blue-600 dark:text-blue-400" /> Support Tickets ({tickets.length})
           </h2>
           <div className="space-y-3 text-xs">
             {tickets.map((t) => (
               <div
                 key={t.id}
-                className="rounded-lg border border-slate-800 bg-slate-900/60 p-3 space-y-2"
+                className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 p-3 space-y-2"
               >
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-white">{t.subject}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-zinc-950 dark:text-white">
+                    {t.subject}
+                  </span>
                   <Badge
                     variant={
                       t.status === "RESOLVED"
@@ -354,8 +369,8 @@ export function PlatformManagementTab({
                     {t.status}
                   </Badge>
                 </div>
-                <p className="text-slate-400">{t.message}</p>
-                <div className="text-[10px] text-slate-500">From: {t.user?.email}</div>
+                <p className="text-zinc-600 dark:text-zinc-400">{t.message}</p>
+                <div className="text-[10px] text-zinc-500">From: {t.user?.email}</div>
                 <div className="flex gap-2">
                   <input
                     value={ticketNotes[t.id] ?? t.adminNote ?? ""}
@@ -363,15 +378,17 @@ export function PlatformManagementTab({
                       setTicketNotes((n) => ({ ...n, [t.id]: e.target.value }))
                     }
                     placeholder="Admin resolution note..."
-                    className="flex-1 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-white"
+                    className={`${inputCls} flex-1`}
                   />
                   <select
                     value={t.status}
                     onChange={(e) => updateTicket(t.id, e.target.value)}
-                    className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-white"
+                    className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2 py-1 text-xs text-zinc-900 dark:text-zinc-100"
                   >
                     {["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"].map((st) => (
-                      <option key={st} value={st}>{st}</option>
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
                     ))}
                   </select>
                 </div>
@@ -381,26 +398,28 @@ export function PlatformManagementTab({
         </Card>
 
         <Card className="p-5 space-y-3">
-          <h2 className="text-sm font-bold text-white flex items-center gap-2">
-            <CreditCard className="h-4 w-4 text-emerald-400" /> Recent Payments & Billing
+          <h2 className="text-sm font-semibold text-zinc-950 dark:text-white flex items-center gap-2">
+            <CreditCard className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> Recent Payments &amp; Billing
           </h2>
-          <div className="space-y-2 text-xs">
+          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80 text-xs">
             {payments.map((p) => (
               <div
                 key={p.id}
-                className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2"
+                className="flex items-center justify-between py-2.5"
               >
                 <div>
-                  <div className="font-semibold text-white">{p.description}</div>
-                  <div className="text-[10px] text-slate-400">
-                    {p.user?.email} • {new Date(p.createdAt).toLocaleDateString()}
+                  <div className="font-semibold text-zinc-950 dark:text-white">
+                    {p.description}
+                  </div>
+                  <div className="text-[11px] text-zinc-500">
+                    {p.user?.email} · {new Date(p.createdAt).toLocaleDateString()}
                   </div>
                 </div>
                 <div className="text-right font-mono">
-                  <div className="text-emerald-300 font-bold">
+                  <div className="text-emerald-600 dark:text-emerald-400 font-semibold">
                     ${(p.amountCents / 100).toFixed(2)}
                   </div>
-                  <div className="text-[10px] text-slate-500">{p.status}</div>
+                  <div className="text-[10px] text-zinc-500">{p.status}</div>
                 </div>
               </div>
             ))}

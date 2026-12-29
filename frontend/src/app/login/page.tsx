@@ -3,8 +3,9 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Cpu, Lock, Mail, Sparkles } from "lucide-react";
+import { Lock, Mail } from "lucide-react";
 import { Navbar } from "@/components/layout/navbar";
+import { BrandLogo } from "@/components/ui/brand-logo";
 import { Badge, Button, Card } from "@/components/ui/primitives";
 import { useAuthStore } from "@/store/auth";
 import { useToastStore } from "@/store/toast";
@@ -82,16 +83,18 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col bg-[#fafafa] dark:bg-[#09090b]">
       <Navbar />
       <main className="flex-1 flex items-center justify-center p-4 py-12">
         <div className="w-full max-w-md space-y-6">
-          <div className="text-center">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">
-              <Cpu className="h-6 w-6" />
+          <div className="text-center space-y-2.5">
+            <div className="flex justify-center">
+              <BrandLogo compact />
             </div>
-            <h1 className="text-2xl font-bold text-white">Sign in to SystemForge</h1>
-            <p className="mt-1 text-sm text-slate-400">
+            <h1 className="text-2xl font-semibold tracking-[-0.025em] text-zinc-950 dark:text-white">
+              Sign in to SystemForge
+            </h1>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
               Access your architectures, incident sessions, and courses
             </p>
           </div>
@@ -99,53 +102,52 @@ export default function LoginPage() {
           <Card className="p-6">
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
                   Email Address
                 </label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+                  <Mail className="absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="engineer@company.com"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 pl-9 pr-3 py-2 text-sm text-white placeholder:text-slate-600 focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 pl-9 pr-3 py-2 text-sm text-zinc-950 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-blue-500 focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     Password
                   </label>
                   <Link
                     href="/forgot-password"
-                    className="text-xs text-indigo-400 hover:text-indigo-300"
+                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
                   >
                     Forgot password?
                   </Link>
                 </div>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+                  <Lock className="absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
                   <input
                     type="password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 pl-9 pr-3 py-2 text-sm text-white placeholder:text-slate-600 focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 pl-9 pr-3 py-2 text-sm text-zinc-950 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-blue-500 focus:outline-none"
                   />
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 text-xs text-slate-400 cursor-pointer">
+              <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="rounded border-slate-700 bg-slate-900"
                 />
                 Keep me signed in for 30 days
               </label>
@@ -155,13 +157,12 @@ export default function LoginPage() {
               </Button>
             </form>
 
-            <div className="mt-5 border-t border-slate-800 pt-5">
+            <div className="mt-5 border-t border-zinc-200 dark:border-zinc-800 pt-5">
               <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
+                <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                   Quick Demo Accounts
                 </span>
-                <Badge>Demo</Badge>
+                <Badge>1-Click</Badge>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {DEMO_ACCOUNTS.map((d) => (
@@ -170,18 +171,25 @@ export default function LoginPage() {
                     type="button"
                     disabled={submitting}
                     onClick={() => quickDemoLogin(d.email)}
-                    className="rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-2 text-left hover:border-indigo-500/40 hover:bg-slate-800 transition cursor-pointer"
+                    className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/70 px-2.5 py-2 text-left hover:border-zinc-300 dark:hover:border-zinc-700 hover:bg-white dark:hover:bg-zinc-800 transition cursor-pointer"
                   >
-                    <div className="text-xs font-medium text-slate-200">{d.label}</div>
-                    <div className="text-[10px] font-mono text-indigo-400">{d.role}</div>
+                    <div className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
+                      {d.label}
+                    </div>
+                    <div className="text-[10px] font-mono text-blue-600 dark:text-blue-400">
+                      {d.role}
+                    </div>
                   </button>
                 ))}
               </div>
             </div>
 
-            <p className="mt-5 text-center text-xs text-slate-400">
+            <p className="mt-5 text-center text-xs text-zinc-500 dark:text-zinc-400">
               Don&apos;t have an account?{" "}
-              <Link href="/register" className="text-indigo-400 hover:underline">
+              <Link
+                href="/register"
+                className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
+              >
                 Create one
               </Link>
             </p>

@@ -39,6 +39,9 @@ export interface AdminIncidentRow {
   isPublished: boolean;
 }
 
+const inputCls =
+  "w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:border-blue-500 focus:outline-none";
+
 export function CoursesAdminTab({ courses }: { courses: AdminCourseRow[] }) {
   const pushToast = useToastStore((s) => s.push);
   const queryClient = useQueryClient();
@@ -81,10 +84,10 @@ export function CoursesAdminTab({ courses }: { courses: AdminCourseRow[] }) {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <Card className="lg:col-span-4 p-5 space-y-3">
-        <h2 className="text-sm font-bold text-white flex items-center gap-2">
-          <Plus className="h-4 w-4 text-indigo-400" /> Create Course
+    <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+      <Card className="xl:col-span-4 p-5 space-y-3">
+        <h2 className="text-sm font-semibold text-zinc-950 dark:text-white flex items-center gap-2">
+          <Plus className="h-4 w-4 text-blue-600 dark:text-blue-400" /> Create Course
         </h2>
         <form onSubmit={createCourse} className="space-y-3 text-xs">
           <input
@@ -92,25 +95,25 @@ export function CoursesAdminTab({ courses }: { courses: AdminCourseRow[] }) {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Course Title"
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+            className={inputCls}
           />
           <input
             required
             value={subtitle}
             onChange={(e) => setSubtitle(e.target.value)}
             placeholder="Course Subtitle"
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+            className={inputCls}
           />
           <div className="grid grid-cols-2 gap-2">
             <input
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+              className={inputCls}
             />
             <select
               value={difficulty}
               onChange={(e) => setDifficulty(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+              className={inputCls}
             >
               <option value="EASY">EASY</option>
               <option value="MEDIUM">MEDIUM</option>
@@ -124,9 +127,9 @@ export function CoursesAdminTab({ courses }: { courses: AdminCourseRow[] }) {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Course syllabus & objectives..."
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white"
+            className={inputCls}
           />
-          <label className="flex items-center gap-2 text-slate-300 cursor-pointer">
+          <label className="flex items-center gap-2 text-zinc-700 dark:text-zinc-300 cursor-pointer">
             <input
               type="checkbox"
               checked={isPremium}
@@ -134,37 +137,39 @@ export function CoursesAdminTab({ courses }: { courses: AdminCourseRow[] }) {
             />
             Pro / Premium Course
           </label>
-          <Button type="submit" className="w-full">Publish Course</Button>
+          <Button type="submit" className="w-full">
+            Publish Course
+          </Button>
         </form>
       </Card>
 
-      <Card className="lg:col-span-8 p-5 space-y-3">
-        <h2 className="text-sm font-bold text-white flex items-center gap-2">
-          <BookOpen className="h-4 w-4 text-indigo-400" />
+      <Card className="xl:col-span-8 p-5 space-y-3">
+        <h2 className="text-sm font-semibold text-zinc-950 dark:text-white flex items-center gap-2">
+          <BookOpen className="h-4 w-4 text-zinc-500" />
           Courses ({courses.length})
         </h2>
-        <div className="max-h-[460px] overflow-y-auto space-y-2 text-xs">
+        <div className="max-h-[460px] overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-800/80 text-xs">
           {courses.map((c) => (
             <div
               key={c.id}
-              className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2.5"
+              className="flex items-center justify-between py-3 gap-3"
             >
-              <div>
-                <div className="font-semibold text-white flex items-center gap-2">
-                  {c.title}
+              <div className="min-w-0">
+                <div className="font-semibold text-zinc-950 dark:text-white flex items-center gap-2">
+                  <span className="truncate">{c.title}</span>
                   {c.isPremium && <Badge variant="warning">PRO</Badge>}
                 </div>
-                <div className="text-[11px] text-slate-400">
-                  {c.category} • {c.difficulty} • Instructor:{" "}
+                <div className="text-[11px] text-zinc-500 mt-0.5">
+                  {c.category} · {c.difficulty} · Instructor:{" "}
                   {c.instructor?.name || c.instructor?.email || "Staff"}
                 </div>
               </div>
               <Button
                 size="sm"
-                variant={c.isPublished ? "secondary" : "primary"}
+                variant={c.isPublished ? "outline" : "primary"}
                 onClick={() => toggleCourse(c.id)}
               >
-                {c.isPublished ? "Published (Archive)" : "Archived (Publish)"}
+                {c.isPublished ? "Archive" : "Publish"}
               </Button>
             </div>
           ))}
@@ -218,10 +223,10 @@ export function ProblemsAdminTab({ problems }: { problems: AdminProblemRow[] }) 
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <Card className="lg:col-span-4 p-5 space-y-3">
-        <h2 className="text-sm font-bold text-white flex items-center gap-2">
-          <Plus className="h-4 w-4 text-indigo-400" /> Create Problem Challenge
+    <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+      <Card className="xl:col-span-4 p-5 space-y-3">
+        <h2 className="text-sm font-semibold text-zinc-950 dark:text-white flex items-center gap-2">
+          <Plus className="h-4 w-4 text-blue-600 dark:text-blue-400" /> Create Problem Challenge
         </h2>
         <form onSubmit={createProblem} className="space-y-3 text-xs">
           <input
@@ -229,13 +234,13 @@ export function ProblemsAdminTab({ problems }: { problems: AdminProblemRow[] }) 
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Title (e.g., Design Real-Time Leaderboard)"
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+            className={inputCls}
           />
           <div className="grid grid-cols-3 gap-2">
             <select
               value={kind}
               onChange={(e) => setKind(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-white"
+              className={inputCls}
             >
               <option value="HLD">HLD</option>
               <option value="LLD">LLD</option>
@@ -243,7 +248,7 @@ export function ProblemsAdminTab({ problems }: { problems: AdminProblemRow[] }) 
             <select
               value={diff}
               onChange={(e) => setDiff(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-white"
+              className={inputCls}
             >
               <option value="EASY">EASY</option>
               <option value="MEDIUM">MEDIUM</option>
@@ -254,7 +259,7 @@ export function ProblemsAdminTab({ problems }: { problems: AdminProblemRow[] }) 
               type="number"
               value={xpReward}
               onChange={(e) => setXpReward(Number(e.target.value) || 150)}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-white"
+              className={inputCls}
               placeholder="XP"
             />
           </div>
@@ -262,7 +267,7 @@ export function ProblemsAdminTab({ problems }: { problems: AdminProblemRow[] }) 
             value={category}
             onChange={(e) => setCategory(e.target.value)}
             placeholder="Category"
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+            className={inputCls}
           />
           <textarea
             required
@@ -270,42 +275,46 @@ export function ProblemsAdminTab({ problems }: { problems: AdminProblemRow[] }) 
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
             placeholder="Problem statement & constraints..."
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white"
+            className={inputCls}
           />
           <textarea
             rows={2}
             value={editorial}
             onChange={(e) => setEditorial(e.target.value)}
             placeholder="Official reference editorial..."
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white"
+            className={inputCls}
           />
-          <Button type="submit" className="w-full">Publish Problem</Button>
+          <Button type="submit" className="w-full">
+            Publish Problem
+          </Button>
         </form>
       </Card>
 
-      <Card className="lg:col-span-8 p-5 space-y-3">
-        <h2 className="text-sm font-bold text-white flex items-center gap-2">
-          <Layers className="h-4 w-4 text-indigo-400" />
+      <Card className="xl:col-span-8 p-5 space-y-3">
+        <h2 className="text-sm font-semibold text-zinc-950 dark:text-white flex items-center gap-2">
+          <Layers className="h-4 w-4 text-zinc-500" />
           Problems Catalog ({problems.length})
         </h2>
-        <div className="max-h-[460px] overflow-y-auto space-y-2 text-xs">
+        <div className="max-h-[460px] overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-800/80 text-xs">
           {problems.map((p) => (
             <div
               key={p.id}
-              className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2"
+              className="flex items-center justify-between py-2.5 gap-3"
             >
-              <div>
-                <span className="font-semibold text-white">{p.title}</span>
-                <span className="ml-2 text-slate-500 font-mono">
-                  {p.kind} • {p.difficulty} • +{p.xpReward} XP
+              <div className="min-w-0">
+                <span className="font-semibold text-zinc-950 dark:text-white">
+                  {p.title}
+                </span>
+                <span className="ml-2 text-zinc-500 font-mono text-[11px]">
+                  {p.kind} · {p.difficulty} · +{p.xpReward} XP
                 </span>
               </div>
               <Button
                 size="sm"
-                variant={p.isPublished ? "secondary" : "primary"}
+                variant={p.isPublished ? "outline" : "primary"}
                 onClick={() => togglePublish(p.id)}
               >
-                {p.isPublished ? "Published (Archive)" : "Archived (Publish)"}
+                {p.isPublished ? "Archive" : "Publish"}
               </Button>
             </div>
           ))}
@@ -363,10 +372,10 @@ export function IncidentsAdminTab({ incidents }: { incidents: AdminIncidentRow[]
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <Card className="lg:col-span-4 p-5 space-y-3">
-        <h2 className="text-sm font-bold text-white flex items-center gap-2">
-          <Plus className="h-4 w-4 text-rose-400" /> Create Incident Scenario
+    <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+      <Card className="xl:col-span-4 p-5 space-y-3">
+        <h2 className="text-sm font-semibold text-zinc-950 dark:text-white flex items-center gap-2">
+          <Plus className="h-4 w-4 text-rose-600 dark:text-rose-400" /> Create Incident Scenario
         </h2>
         <form onSubmit={createIncident} className="space-y-3 text-xs">
           <input
@@ -374,19 +383,19 @@ export function IncidentsAdminTab({ incidents }: { incidents: AdminIncidentRow[]
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Incident Title (e.g., Search Cluster Split-Brain)"
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+            className={inputCls}
           />
           <div className="grid grid-cols-2 gap-2">
             <input
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               placeholder="Category"
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+              className={inputCls}
             />
             <select
               value={difficulty}
               onChange={(e) => setDifficulty(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+              className={inputCls}
             >
               <option value="EASY">EASY</option>
               <option value="MEDIUM">MEDIUM</option>
@@ -397,7 +406,7 @@ export function IncidentsAdminTab({ incidents }: { incidents: AdminIncidentRow[]
           <select
             value={faultType}
             onChange={(e) => setFaultType(e.target.value)}
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white font-mono"
+            className={`${inputCls} font-mono`}
           >
             <option value="db_overload">db_overload</option>
             <option value="cache_failure">cache_failure</option>
@@ -413,14 +422,14 @@ export function IncidentsAdminTab({ incidents }: { incidents: AdminIncidentRow[]
               value={baseRps}
               onChange={(e) => setBaseRps(Number(e.target.value))}
               placeholder="Base RPS"
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+              className={inputCls}
             />
             <input
               type="number"
               value={peakRps}
               onChange={(e) => setPeakRps(Number(e.target.value))}
               placeholder="Peak RPS"
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+              className={inputCls}
             />
           </div>
           <textarea
@@ -429,14 +438,14 @@ export function IncidentsAdminTab({ incidents }: { incidents: AdminIncidentRow[]
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
             placeholder="Incident symptom & outage briefing..."
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5 text-white"
+            className={inputCls}
           />
           <input
             required
             value={expectedRootCause}
             onChange={(e) => setExpectedRootCause(e.target.value)}
             placeholder="Expected root cause rubric answer..."
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+            className={inputCls}
           />
           <Button type="submit" variant="danger" className="w-full">
             Publish Incident Scenario
@@ -444,29 +453,31 @@ export function IncidentsAdminTab({ incidents }: { incidents: AdminIncidentRow[]
         </form>
       </Card>
 
-      <Card className="lg:col-span-8 p-5 space-y-3">
-        <h2 className="text-sm font-bold text-white flex items-center gap-2">
-          <Flame className="h-4 w-4 text-rose-400" />
+      <Card className="xl:col-span-8 p-5 space-y-3">
+        <h2 className="text-sm font-semibold text-zinc-950 dark:text-white flex items-center gap-2">
+          <Flame className="h-4 w-4 text-rose-600 dark:text-rose-400" />
           Incident Scenarios ({incidents.length})
         </h2>
-        <div className="max-h-[460px] overflow-y-auto space-y-2 text-xs">
+        <div className="max-h-[460px] overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-800/80 text-xs">
           {incidents.map((inc) => (
             <div
               key={inc.id}
-              className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2.5"
+              className="flex items-center justify-between py-2.5 gap-3"
             >
-              <div>
-                <span className="font-semibold text-white">{inc.title}</span>
-                <span className="ml-2 text-slate-400 font-mono">
-                  {inc.category} • {inc.difficulty} • +{inc.xpReward} XP
+              <div className="min-w-0">
+                <span className="font-semibold text-zinc-950 dark:text-white">
+                  {inc.title}
+                </span>
+                <span className="ml-2 text-zinc-500 font-mono text-[11px]">
+                  {inc.category} · {inc.difficulty} · +{inc.xpReward} XP
                 </span>
               </div>
               <Button
                 size="sm"
-                variant={inc.isPublished ? "secondary" : "primary"}
+                variant={inc.isPublished ? "outline" : "primary"}
                 onClick={() => toggleIncident(inc.id)}
               >
-                {inc.isPublished ? "Published (Archive)" : "Archived (Publish)"}
+                {inc.isPublished ? "Archive" : "Publish"}
               </Button>
             </div>
           ))}

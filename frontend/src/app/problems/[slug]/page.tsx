@@ -201,7 +201,7 @@ export default function ProblemWorkspacePage() {
   const p = data?.problem;
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col bg-[#fafafa] dark:bg-[#09090b]">
       <Navbar />
 
       {isLoading || !p ? (
@@ -213,33 +213,36 @@ export default function ProblemWorkspacePage() {
         <div className="flex-1 grid grid-cols-1 xl:grid-cols-12 gap-3 p-3">
           {/* Left Problem Workspace (4 cols) */}
           <Card className="xl:col-span-4 flex flex-col h-[700px] overflow-hidden">
-            <div className="border-b border-slate-800 p-3 flex items-center justify-between gap-2">
+            <div className="border-b border-zinc-200 dark:border-zinc-800 p-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Link
                   href="/problems"
-                  className="rounded-lg border border-slate-800 p-1.5 text-slate-400 hover:text-white"
+                  className="rounded-lg border border-zinc-200 dark:border-zinc-800 p-1.5 text-zinc-500 hover:text-zinc-950 dark:hover:text-white"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                 </Link>
-                <h1 className="truncate text-sm font-bold text-white">{p.title}</h1>
+                <h1 className="truncate text-sm font-semibold text-zinc-950 dark:text-white">
+                  {p.title}
+                </h1>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <DifficultyBadge difficulty={p.difficulty} />
                 <button
+                  type="button"
                   onClick={handleToggleBookmark}
-                  className="p-1.5 rounded-lg border border-slate-800 text-slate-400 hover:text-amber-400 cursor-pointer"
+                  className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:text-amber-500 cursor-pointer"
                   title="Bookmark"
                 >
                   <Bookmark
                     className={`h-3.5 w-3.5 ${
-                      data?.bookmarked ? "fill-amber-400 text-amber-400" : ""
+                      data?.bookmarked ? "fill-amber-500 text-amber-500" : ""
                     }`}
                   />
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-5 border-b border-slate-800 text-[11px] font-medium">
+            <div className="grid grid-cols-5 border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium">
               {[
                 { id: "description", label: "Brief", icon: <BookOpen className="h-3 w-3" /> },
                 { id: "hints", label: `Hints (${revealedHints}/${p.hints?.length || 0})`, icon: <Lightbulb className="h-3 w-3" /> },
@@ -249,11 +252,12 @@ export default function ProblemWorkspacePage() {
               ].map((t) => (
                 <button
                   key={t.id}
+                  type="button"
                   onClick={() => setLeftTab(t.id as typeof leftTab)}
-                  className={`flex items-center justify-center gap-1 py-2.5 border-b-2 cursor-pointer ${
+                  className={`flex items-center justify-center gap-1 py-2.5 border-b-2 cursor-pointer transition-colors ${
                     leftTab === t.id
-                      ? "border-indigo-500 text-white bg-slate-900/50"
-                      : "border-transparent text-slate-400 hover:text-slate-200"
+                      ? "border-blue-600 dark:border-blue-500 text-zinc-950 dark:text-white bg-zinc-50 dark:bg-zinc-900/50"
+                      : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
                   }`}
                 >
                   {t.icon}
@@ -267,17 +271,21 @@ export default function ProblemWorkspacePage() {
                 <>
                   <div className="flex flex-wrap gap-1.5">
                     <Badge variant="info">{p.category}</Badge>
-                    <Badge variant="purple">+{p.xpReward} XP</Badge>
+                    <Badge>+{p.xpReward} XP</Badge>
                     {(p.relatedConcepts || []).map((c) => (
                       <Badge key={c}>{c}</Badge>
                     ))}
                   </div>
-                  <p className="text-slate-300 leading-relaxed text-sm">{p.description}</p>
+                  <p className="text-zinc-700 dark:text-zinc-300 leading-relaxed text-[13px]">
+                    {p.description}
+                  </p>
 
                   {p.functionalRequirements?.length > 0 && (
                     <div>
-                      <h3 className="font-bold text-white mb-1.5">Functional Requirements</h3>
-                      <ul className="list-disc pl-4 space-y-1 text-slate-300">
+                      <h3 className="font-semibold text-zinc-950 dark:text-white mb-1.5">
+                        Functional Requirements
+                      </h3>
+                      <ul className="list-disc pl-4 space-y-1 text-zinc-600 dark:text-zinc-300">
                         {p.functionalRequirements.map((r, i) => (
                           <li key={i}>{r}</li>
                         ))}
@@ -287,8 +295,10 @@ export default function ProblemWorkspacePage() {
 
                   {p.nonFunctionalRequirements?.length > 0 && (
                     <div>
-                      <h3 className="font-bold text-white mb-1.5">Non-Functional Requirements</h3>
-                      <ul className="list-disc pl-4 space-y-1 text-slate-300">
+                      <h3 className="font-semibold text-zinc-950 dark:text-white mb-1.5">
+                        Non-Functional Requirements
+                      </h3>
+                      <ul className="list-disc pl-4 space-y-1 text-zinc-600 dark:text-zinc-300">
                         {p.nonFunctionalRequirements.map((r, i) => (
                           <li key={i}>{r}</li>
                         ))}
@@ -297,13 +307,20 @@ export default function ProblemWorkspacePage() {
                   )}
 
                   {p.expectedTraffic && Object.keys(p.expectedTraffic).length > 0 && (
-                    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
-                      <h3 className="font-bold text-white mb-2">Expected Traffic & Scale</h3>
+                    <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 p-3">
+                      <h3 className="font-semibold text-zinc-950 dark:text-white mb-2">
+                        Expected Traffic &amp; Scale
+                      </h3>
                       <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
                         {Object.entries(p.expectedTraffic).map(([k, v]) => (
-                          <div key={k} className="rounded bg-slate-950/80 p-2">
-                            <span className="text-slate-500 block">{k}</span>
-                            <span className="text-indigo-300">{String(v)}</span>
+                          <div
+                            key={k}
+                            className="rounded border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-2"
+                          >
+                            <span className="text-zinc-500 block">{k}</span>
+                            <span className="text-blue-600 dark:text-blue-400 font-medium">
+                              {String(v)}
+                            </span>
                           </div>
                         ))}
                       </div>
@@ -312,8 +329,10 @@ export default function ProblemWorkspacePage() {
 
                   {p.constraints?.length > 0 && (
                     <div>
-                      <h3 className="font-bold text-white mb-1.5">Constraints</h3>
-                      <ul className="list-disc pl-4 space-y-1 text-amber-200/90">
+                      <h3 className="font-semibold text-zinc-950 dark:text-white mb-1.5">
+                        Constraints
+                      </h3>
+                      <ul className="list-disc pl-4 space-y-1 text-amber-700 dark:text-amber-300">
                         {p.constraints.map((c, i) => (
                           <li key={i}>{c}</li>
                         ))}
@@ -325,7 +344,7 @@ export default function ProblemWorkspacePage() {
 
               {leftTab === "hints" && (
                 <div className="space-y-3">
-                  <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200">
+                  <div className="rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 p-3 text-[11px] text-amber-800 dark:text-amber-200">
                     Hints unlock progressively. Each revealed hint deducts 5 points from the final score.
                   </div>
                   {(p.hints || []).map((h, idx) => {
@@ -333,16 +352,16 @@ export default function ProblemWorkspacePage() {
                     return (
                       <div
                         key={h.id}
-                        className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 space-y-2"
+                        className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 p-3 space-y-2"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-semibold text-white">
+                          <span className="font-semibold text-zinc-950 dark:text-white">
                             Hint {h.level}: {h.title}
                           </span>
                           {!unlocked && idx === revealedHints && (
                             <Button
                               size="sm"
-                              variant="secondary"
+                              variant="outline"
                               onClick={() => setRevealedHints((v) => v + 1)}
                             >
                               Reveal (-{h.penaltyPct} pts)
@@ -350,9 +369,11 @@ export default function ProblemWorkspacePage() {
                           )}
                         </div>
                         {unlocked ? (
-                          <p className="text-slate-300 leading-relaxed">{h.content}</p>
+                          <p className="text-zinc-700 dark:text-zinc-300 leading-relaxed">
+                            {h.content}
+                          </p>
                         ) : (
-                          <p className="text-slate-500 italic">
+                          <p className="text-zinc-400 italic">
                             Locked — reveal previous hints first.
                           </p>
                         )}
@@ -364,11 +385,11 @@ export default function ProblemWorkspacePage() {
 
               {leftTab === "editorial" && (
                 <div className="space-y-4">
-                  <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 whitespace-pre-wrap text-slate-200 leading-relaxed">
+                  <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 p-4 whitespace-pre-wrap text-zinc-700 dark:text-zinc-200 leading-relaxed">
                     {p.editorial}
                   </div>
                   <Button
-                    variant="secondary"
+                    variant="outline"
                     className="w-full"
                     onClick={() => {
                       if (p.exampleArchitecture?.nodes) {
@@ -391,9 +412,9 @@ export default function ProblemWorkspacePage() {
               {leftTab === "submissions" && (
                 <div className="space-y-3">
                   {lastResult && (
-                    <div className="rounded-xl border border-indigo-500/40 bg-indigo-950/25 p-3 space-y-2">
+                    <div className="rounded-xl border border-blue-200 dark:border-blue-500/35 bg-blue-50/70 dark:bg-blue-500/10 p-3 space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-white">
+                        <span className="font-semibold text-zinc-950 dark:text-white">
                           Latest Evaluation: {lastResult.score}/100
                         </span>
                         <Badge
@@ -404,9 +425,11 @@ export default function ProblemWorkspacePage() {
                           {lastResult.status}
                         </Badge>
                       </div>
-                      <p className="text-slate-300">{lastResult.report.summary}</p>
+                      <p className="text-zinc-700 dark:text-zinc-300">
+                        {lastResult.report.summary}
+                      </p>
                       {lastResult.ai && (
-                        <p className="text-[11px] text-indigo-300">
+                        <p className="text-[11px] text-blue-700 dark:text-blue-300">
                           {lastResult.ai.providerMode}: {lastResult.ai.overallAssessment}
                         </p>
                       )}
@@ -414,30 +437,30 @@ export default function ProblemWorkspacePage() {
                   )}
 
                   {(data?.submissions || []).length === 0 ? (
-                    <p className="text-slate-500">
+                    <p className="text-zinc-500">
                       No submissions yet. Design your solution on the canvas and click Submit.
                     </p>
                   ) : (
                     data.submissions.map((s) => (
                       <div
                         key={s.id}
-                        className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 flex items-center justify-between"
+                        className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 p-3 flex items-center justify-between"
                       >
                         <div>
                           <div className="flex items-center gap-2">
                             <CheckCircle2
                               className={`h-3.5 w-3.5 ${
                                 s.status === "ACCEPTED"
-                                  ? "text-emerald-400"
-                                  : "text-amber-400"
+                                  ? "text-emerald-500"
+                                  : "text-amber-500"
                               }`}
                             />
-                            <span className="font-semibold text-white">
+                            <span className="font-semibold text-zinc-950 dark:text-white">
                               Score {s.score}/100 ({s.status})
                             </span>
                           </div>
-                          <div className="text-[10px] text-slate-500 mt-0.5">
-                            {new Date(s.createdAt).toLocaleString()} • Hints used: {s.hintsUsed}
+                          <div className="text-[10px] text-zinc-500 mt-0.5">
+                            {new Date(s.createdAt).toLocaleString()} · Hints used: {s.hintsUsed}
                           </div>
                         </div>
                         {s.designJson?.nodes && (
@@ -467,14 +490,14 @@ export default function ProblemWorkspacePage() {
                     value={noteText}
                     onChange={(e) => setNoteText(e.target.value)}
                     placeholder="Write capacity estimates, shard key notes, or trade-off reminders..."
-                    className="w-full rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs text-white focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-3 text-xs text-zinc-950 dark:text-white focus:border-blue-500 focus:outline-none"
                   />
                   <Button onClick={handleSaveNote} className="w-full">
                     Save Notes
                   </Button>
                   <Link
                     href="/community"
-                    className="flex items-center justify-center gap-1.5 text-xs text-indigo-400 hover:underline pt-2"
+                    className="flex items-center justify-center gap-1.5 text-xs text-blue-600 dark:text-blue-400 hover:underline pt-2"
                   >
                     <MessageSquare className="h-3.5 w-3.5" />
                     Discuss solutions with community

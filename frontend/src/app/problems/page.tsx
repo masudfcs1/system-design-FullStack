@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   Flame,
   Search,
-  Sparkles,
 } from "lucide-react";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
@@ -102,42 +101,44 @@ export default function ProblemsPage() {
   }, [problems, kind, difficulty, category, company, top100Only, search]);
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col bg-[#fafafa] dark:bg-[#09090b]">
       <Navbar />
       <main className="flex-1 mx-auto max-w-7xl w-full px-4 sm:px-6 py-10 space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-4 pb-6 border-b border-zinc-200 dark:border-zinc-800">
           <div>
-            <Badge variant="purple" className="mb-2">
-              <Sparkles className="h-3.5 w-3.5" /> Top 100 FAANG & Staff Interview Problems
-            </Badge>
-            <h1 className="text-3xl font-bold text-white">
+            <div className="font-mono text-xs uppercase tracking-[0.12em] text-blue-600 dark:text-blue-400 font-semibold mb-1.5">
+              Top 100 Interview Library
+            </div>
+            <h1 className="text-3xl font-semibold tracking-[-0.025em] text-zinc-950 dark:text-white">
               System Design Problems ({filtered.length})
             </h1>
-            <p className="mt-1 text-sm text-slate-400">
-              Curated Top 100 High-Level Design & Low-Level Design questions organized by category, company, and difficulty.
+            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+              Curated High-Level Design &amp; Low-Level Design questions organized by category, company, and difficulty.
             </p>
           </div>
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={() => setTop100Only((v) => !v)}
-              className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer ${
+              className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
                 top100Only
-                  ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
-                  : "border-slate-800 bg-slate-900 text-slate-400"
+                  ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
+                  : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-500"
               }`}
             >
               <Flame className="h-3.5 w-3.5" />
               Top 100
             </button>
-            <div className="flex gap-1.5 rounded-xl border border-slate-800 bg-slate-900/70 p-1">
+            <div className="inline-flex gap-0.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-900 p-0.5">
               {(["ALL", "HLD", "LLD"] as const).map((k) => (
                 <button
                   key={k}
+                  type="button"
                   onClick={() => setKind(k)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                  className={`rounded-md px-3 py-1 text-xs font-medium cursor-pointer transition-colors ${
                     kind === k
-                      ? "bg-indigo-600 text-white"
-                      : "text-slate-400 hover:text-white"
+                      ? "bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-2xs"
+                      : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
                   }`}
                 >
                   {k === "ALL" ? `All (${problems.length})` : k}
@@ -149,18 +150,19 @@ export default function ProblemsPage() {
 
         {/* Company Filter Strip */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          <span className="flex items-center gap-1 text-xs font-medium text-slate-400 shrink-0 mr-1">
-            <Building2 className="h-3.5 w-3.5 text-indigo-400" />
+          <span className="flex items-center gap-1 text-xs font-medium text-zinc-500 shrink-0 mr-1">
+            <Building2 className="h-3.5 w-3.5" />
             Company:
           </span>
           {FEATURED_COMPANIES.map((comp) => (
             <button
               key={comp}
+              type="button"
               onClick={() => setCompany(comp)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium border shrink-0 cursor-pointer transition ${
+              className={`rounded-md px-2.5 py-1 text-xs font-medium border shrink-0 cursor-pointer transition-colors ${
                 company === comp
-                  ? "border-indigo-500/60 bg-indigo-500/20 text-indigo-200"
-                  : "border-slate-800 bg-slate-900/60 text-slate-400 hover:text-white"
+                  ? "border-zinc-950 bg-zinc-950 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
+                  : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white"
               }`}
             >
               {comp === "ALL" ? "All Companies" : comp}
@@ -169,20 +171,20 @@ export default function ProblemsPage() {
         </div>
 
         {/* Search + Category + Difficulty */}
-        <Card className="p-4 flex flex-wrap items-center gap-3">
+        <Card className="p-3.5 flex flex-wrap items-center gap-3">
           <div className="relative flex-1 min-w-[220px]">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-400" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search Top 100 (Google, Meta, Amazon, Kafka, Redis, CRDT, LLM)..."
-              className="w-full rounded-lg border border-slate-800 bg-slate-950 pl-9 pr-3 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 pl-9 pr-3 py-2 text-xs text-zinc-950 dark:text-white focus:border-blue-500 focus:outline-none"
             />
           </div>
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-200"
+            className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-800 dark:text-zinc-200"
           >
             {categories.map((c) => (
               <option key={c} value={c}>
@@ -193,7 +195,7 @@ export default function ProblemsPage() {
           <select
             value={difficulty}
             onChange={(e) => setDifficulty(e.target.value)}
-            className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-200"
+            className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-800 dark:text-zinc-200"
           >
             {["ALL", "EASY", "MEDIUM", "HARD", "EXPERT"].map((d) => (
               <option key={d} value={d}>
@@ -213,7 +215,7 @@ export default function ProblemsPage() {
           <Card className="overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-800 bg-slate-900/80 text-slate-400 uppercase tracking-wider text-[11px]">
+                <thead className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/70 text-zinc-500 font-mono uppercase tracking-wider text-[10px]">
                   <tr>
                     <th className="py-3 px-4">#</th>
                     <th className="py-3 px-4">Challenge</th>
@@ -225,44 +227,50 @@ export default function ProblemsPage() {
                     <th className="py-3 px-4 text-right">Reward</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/70">
+                <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
                   {filtered.map((p, idx) => (
-                    <tr key={p.id} className="hover:bg-slate-900/50 transition">
-                      <td className="py-3.5 px-4 font-mono text-slate-400">
+                    <tr
+                      key={p.id}
+                      className="hover:bg-zinc-50 dark:hover:bg-zinc-900/40 transition-colors"
+                    >
+                      <td className="py-3.5 px-4 font-mono text-zinc-500">
                         <div className="flex items-center gap-1.5">
                           <span>{p.frequencyRank ?? idx + 1}</span>
                           {p.solved && (
-                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
                           )}
                           {p.bookmarked && (
-                            <Bookmark className="h-3 w-3 text-amber-400 fill-amber-400" />
+                            <Bookmark className="h-3 w-3 text-amber-500 fill-amber-500" />
                           )}
                         </div>
                       </td>
                       <td className="py-3.5 px-4">
                         <Link
                           href={`/problems/${p.slug}`}
-                          className="font-semibold text-white hover:text-indigo-400 transition"
+                          className="font-semibold text-zinc-950 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
                         >
                           {p.title}
                         </Link>
-                        <div className="text-[11px] text-slate-500 truncate max-w-md">
+                        <div className="text-[11px] text-zinc-500 truncate max-w-md">
                           {p.summary}
                         </div>
                       </td>
                       <td className="py-3.5 px-4">
-                        <Badge variant={p.kind === "LLD" ? "purple" : "info"}>
+                        <Badge variant={p.kind === "LLD" ? "default" : "info"}>
                           {p.kind}
                         </Badge>
                       </td>
-                      <td className="py-3.5 px-4 text-slate-300">{p.category}</td>
+                      <td className="py-3.5 px-4 text-zinc-600 dark:text-zinc-300">
+                        {p.category}
+                      </td>
                       <td className="py-3.5 px-4">
                         <div className="flex flex-wrap gap-1 max-w-[190px]">
                           {(p.companies || []).slice(0, 3).map((comp) => (
                             <button
                               key={comp}
+                              type="button"
                               onClick={() => setCompany(comp)}
-                              className="rounded bg-slate-800/90 px-1.5 py-0.5 text-[10px] text-slate-300 hover:text-indigo-300 cursor-pointer"
+                              className="rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-1.5 py-0.5 text-[10px] text-zinc-600 dark:text-zinc-300 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
                             >
                               {comp}
                             </button>
@@ -272,10 +280,10 @@ export default function ProblemsPage() {
                       <td className="py-3.5 px-4">
                         <DifficultyBadge difficulty={p.difficulty} />
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-slate-400">
+                      <td className="py-3.5 px-4 font-mono text-zinc-500 tabular-nums">
                         {p.acceptanceRate.toFixed(0)}%
                       </td>
-                      <td className="py-3.5 px-4 text-right font-mono text-indigo-400">
+                      <td className="py-3.5 px-4 text-right font-mono text-blue-600 dark:text-blue-400 font-medium tabular-nums">
                         +{p.xpReward} XP
                       </td>
                     </tr>
