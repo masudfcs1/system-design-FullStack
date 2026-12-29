@@ -32,11 +32,15 @@ import {
   AlignStartHorizontal,
   AlignStartVertical,
   AlignVerticalSpaceAround,
+  Calculator,
   CheckCircle2,
   ClipboardCopy,
+  Command,
   Download,
+  Eraser,
   Eye,
   EyeOff,
+  FileCode2,
   Grid,
   Hand,
   History,
@@ -90,6 +94,16 @@ import {
   distributeSelectedNodes,
 } from "./layout-utils";
 import { STUDIO_TEMPLATES } from "./templates";
+import {
+  CapacityInput,
+  DEFAULT_CAPACITY_INPUT,
+  estimateSystemCapacity,
+} from "./capacity-estimator";
+import {
+  generateMarkdownDesignDoc,
+  generateMermaidDiagram,
+} from "./mermaid-export";
+import { FALLBACK_COMPONENTS, validateLocally } from "./fallback-catalog";
 import { RunConsole } from "./RunConsole";
 
 export interface LayerItem {
@@ -125,6 +139,20 @@ const DEFAULT_LAYERS: LayerItem[] = [
   { id: "observability", name: "Observability & Edge", visible: true },
 ];
 
+function shouldIncludeInExport(domNode: HTMLElement): boolean {
+  if (!(domNode instanceof HTMLElement)) return true;
+  const cls = domNode.classList;
+  if (!cls) return true;
+  if (
+    cls.contains("react-flow__controls") ||
+    cls.contains("react-flow__minimap") ||
+    cls.contains("studio-floating-ui")
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export function ArchitectureStudio({
   mode = "HLD",
   architectureId: propArchId = null,
@@ -144,6 +172,7 @@ export function ArchitectureStudio({
 
   const canvasWrapperRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cmdInputRef = useRef<HTMLInputElement>(null);
   const [rfInstance, setRfInstance] = useState<ReactFlowInstance | null>(null);
 
   const [archId, setArchId] = useState<string | null>(propArchId);
@@ -166,14 +195,27 @@ export function ArchitectureStudio({
   const [snapToGrid, setSnapToGrid] = useState(true);
   const [gridStyle, setGridStyle] = useState<"dots" | "lines" | "none">("dots");
   const [layoutDir, setLayoutDir] = useState<"LR" | "TB">("LR");
+  const [zoomPct, setZoomPct] = useState<number>(100);
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState("");
+
+  // Back-of-the-Envelope Capacity Sizing State
+  const [capacityInput, setCapacityInput] = useState<CapacityInput>(
+    DEFAULT_CAPACITY_INPUT
+  );
+  const capacityEstimate = useMemo(
+    () => estimateSystemCapacity(capacityInput),
+    [capacityInput]
+  );
 
   // Live Run Simulation State
   const [isRunning, setIsRunning] = useState(false);
   const [loadProfile, setLoadProfile] = useState<LoadProfileId>("normal");
+  const [customRps, setCustomRps] = useState<number | undefined>(undefined);
   const [runResult, setRunResult] = useState<StudioRunResult | null>(null);
   const [consoleOpen, setConsoleOpen] = useState(false);
 
@@ -194,7 +236,9 @@ export function ArchitectureStudio({
   const [reviewOpen, setReviewOpen] = useState(false);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [versions, setVersions] = useState<ArchitectureVersion[]>([]);
-  const [rightTab, setRightTab] = useState<"inspector" | "validation" | "layers">("inspector");
+  const [rightTab, setRightTab] = useState<
+    "inspector" | "validation" | "sizing" | "layers"
+  >("inspector");
   const [submitting, setSubmitting] = useState(false);
 
   const isDark = theme === "dark";
@@ -209,14 +253,23 @@ export function ArchitectureStudio({
     setIsRunning(false);
     setRunResult(null);
     setConsoleOpen(false);
-  }, [propArchId, initialTitle, initialNodes, initialEdges, setNodes, setEdges]);
+    if (mode === "LLD" && rightTab === "sizing") {
+      setRightTab("inspector");
+    }
+  }, [propArchId, initialTitle, initialNodes, initialEdges, mode, rightTab, setNodes, setEdges]);
 
-  // Load component library from Go API
-  const { data: components = [] } = useQuery({
+  // Load component library from Go API with seamless offline fallback
+  const { data: apiComponents } = useQuery({
     queryKey: ["studio-components", mode],
     queryFn: () =>
       apiFetch<ComponentDefinition[]>(`/studio/components?kind=${mode}`),
+    retry: 1,
   });
+
+  const components = useMemo(() => {
+    if (apiComponents && apiComponents.length > 0) return apiComponents;
+    return FALLBACK_COMPONENTS.filter((c) => c.kind === mode);
+  }, [apiComponents, mode]);
 
   const componentMap = useMemo(() => {
     const m = new Map<string, ComponentDefinition>();
@@ -292,15 +345,9 @@ export function ArchitectureStudio({
     setNodes((nds) => [...nds.map((x) => ({ ...x, selected: false })), ...cloned]);
   }, [clipboard, pushHistorySnapshot, setNodes]);
 
-  // Deterministic live validation against Go backend
-  const runValidation = useCallback(async () => {
-    try {
-      const report = await apiFetch<ValidationReport>("/studio/validate", {
-        method: "POST",
-        body: JSON.stringify({ kind: mode, nodes, edges }),
-      });
+  const applyValidationBadges = useCallback(
+    (report: ValidationReport) => {
       setValidation(report);
-
       const errs = new Map<string, number>();
       const warns = new Map<string, number>();
       for (const f of report.findings || []) {
@@ -318,63 +365,109 @@ export function ArchitectureStudio({
           },
         }))
       );
+    },
+    [setNodes]
+  );
+
+  // Deterministic live validation against Go backend with offline local fallback
+  const runValidation = useCallback(async () => {
+    try {
+      const report = await apiFetch<ValidationReport>("/studio/validate", {
+        method: "POST",
+        body: JSON.stringify({ kind: mode, nodes, edges }),
+      });
+      applyValidationBadges(report);
       return report;
     } catch {
-      return null;
+      const fallbackReport = validateLocally(mode, nodes, edges);
+      applyValidationBadges(fallbackReport);
+      return fallbackReport;
     }
-  }, [mode, nodes, edges, setNodes]);
+  }, [mode, nodes, edges, applyValidationBadges]);
 
-  // Execute live architecture Run simulation + backend validation
+  // Execute live architecture Run simulation + validation
   const executeRun = useCallback(
-    (profileOverride?: LoadProfileId) => {
+    (profileOverride?: LoadProfileId, customRpsOverride?: number | null) => {
       const activeProfile = profileOverride ?? loadProfile;
-      const result = runStudioSimulation(mode, nodes, edges, activeProfile);
+      const effectiveCustom =
+        customRpsOverride === null
+          ? undefined
+          : customRpsOverride !== undefined
+          ? customRpsOverride
+          : customRps;
+      const result = runStudioSimulation(
+        mode,
+        nodes,
+        edges,
+        activeProfile,
+        effectiveCustom
+      );
       setRunResult(result);
       setIsRunning(true);
       setConsoleOpen(true);
       void runValidation();
     },
-    [mode, nodes, edges, loadProfile, runValidation]
+    [mode, nodes, edges, loadProfile, customRps, runValidation]
   );
 
   const stopRun = useCallback(() => {
     setIsRunning(false);
   }, []);
 
-  // Live re-evaluate while Run mode is active if topology/config/profile changes
+  // Live re-evaluate while Run mode is active if topology/config/profile/customRps changes
   useEffect(() => {
     if (!isRunning) return;
     const t = setTimeout(() => {
-      const next = runStudioSimulation(mode, nodes, edges, loadProfile);
+      const next = runStudioSimulation(mode, nodes, edges, loadProfile, customRps);
       setRunResult(next);
     }, 180);
     return () => clearTimeout(t);
-  }, [isRunning, mode, nodes, edges, loadProfile]);
+  }, [isRunning, mode, nodes, edges, loadProfile, customRps]);
 
   // Auto-validation debounce
   useEffect(() => {
     const timer = setTimeout(() => {
       if (nodes.length > 0) {
         void runValidation();
+      } else {
+        setValidation(null);
       }
     }, 700);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodes.length, edges.length, mode]);
 
+  // Focus command input when palette opens
+  useEffect(() => {
+    if (commandOpen) {
+      setTimeout(() => cmdInputRef.current?.focus(), 20);
+    }
+  }, [commandOpen]);
+
   // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+
+      if (mod && key === "k") {
+        e.preventDefault();
+        setCommandQuery("");
+        setCommandOpen((v) => !v);
+        return;
+      }
+
       const target = e.target as HTMLElement;
       if (
         target?.tagName === "INPUT" ||
         target?.tagName === "TEXTAREA" ||
         target?.tagName === "SELECT"
       ) {
+        if (e.key === "Escape") {
+          setCommandOpen(false);
+        }
         return;
       }
-      const mod = e.ctrlKey || e.metaKey;
-      const key = e.key.toLowerCase();
 
       if (mod && key === "enter") {
         e.preventDefault();
@@ -398,6 +491,10 @@ export function ArchitectureStudio({
         const bothOpen = leftOpen || rightOpen;
         setLeftOpen(!bothOpen);
         setRightOpen(!bothOpen);
+      } else if (!mod && e.key === "/") {
+        e.preventDefault();
+        setCommandQuery("");
+        setCommandOpen(true);
       } else if (!mod && key === "v") {
         setToolMode("select");
       } else if (!mod && key === "h") {
@@ -405,6 +502,7 @@ export function ArchitectureStudio({
       } else if (!mod && e.key === "?") {
         setShortcutsOpen((v) => !v);
       } else if (e.key === "Escape") {
+        setCommandOpen(false);
         setTemplatesOpen(false);
         setShortcutsOpen(false);
         setContextMenu(null);
@@ -490,6 +588,34 @@ export function ArchitectureStudio({
     [rfInstance, componentMap, addComponentAt]
   );
 
+  const deleteNodeAndConnectedEdges = useCallback(
+    (nodeId: string) => {
+      pushHistorySnapshot();
+      setNodes((nds) => nds.filter((n) => n.id !== nodeId));
+      setEdges((eds) =>
+        eds.filter((e) => e.source !== nodeId && e.target !== nodeId)
+      );
+      if (selectedNodeId === nodeId) setSelectedNodeId(null);
+    },
+    [pushHistorySnapshot, setNodes, setEdges, selectedNodeId]
+  );
+
+  const handleClearCanvas = useCallback(() => {
+    if (nodes.length === 0 && edges.length === 0) return;
+    pushHistorySnapshot();
+    setNodes([]);
+    setEdges([]);
+    setSelectedNodeId(null);
+    setSelectedEdgeId(null);
+    setIsRunning(false);
+    setRunResult(null);
+    pushToast({
+      title: "Canvas cleared",
+      description: "Press ⌘Z / Ctrl+Z at any time to restore.",
+      variant: "info",
+    });
+  }, [nodes.length, edges.length, pushHistorySnapshot, setNodes, setEdges, pushToast]);
+
   const addAnnotation = () => {
     pushHistorySnapshot();
     const id = `note-${Date.now().toString(36).slice(-5)}`;
@@ -525,7 +651,7 @@ export function ArchitectureStudio({
     setSelectedNodeId(id);
   };
 
-  const handleAutoLayout = () => {
+  const handleAutoLayout = useCallback(() => {
     if (nodes.length === 0) return;
     pushHistorySnapshot();
     const nextDir = layoutDir;
@@ -539,7 +665,7 @@ export function ArchitectureStudio({
       title: `Auto-arranged (${nextDir === "LR" ? "Left → Right" : "Top → Bottom"})`,
       variant: "info",
     });
-  };
+  }, [nodes, edges, layoutDir, pushHistorySnapshot, setNodes, rfInstance, pushToast]);
 
   const handleApplyTemplate = (tplId: string) => {
     const tpl = STUDIO_TEMPLATES.find((t) => t.id === tplId);
@@ -549,6 +675,7 @@ export function ArchitectureStudio({
     setNodes(tpl.nodes);
     setEdges(tpl.edges);
     setTemplatesOpen(false);
+    setCommandOpen(false);
     setIsRunning(false);
     setRunResult(null);
     setTimeout(() => {
@@ -573,19 +700,32 @@ export function ArchitectureStudio({
     [nodes, rfInstance]
   );
 
+  const copyMermaidToClipboard = useCallback(async () => {
+    const code = generateMermaidDiagram(mode, nodes, edges);
+    try {
+      await navigator.clipboard.writeText(code);
+      pushToast({
+        title: "Copied Mermaid diagram to clipboard",
+        description: "Paste directly into GitHub Markdown, Notion, or docs.",
+        variant: "success",
+      });
+    } catch {
+      pushToast({ title: "Could not access clipboard", variant: "error" });
+    }
+  }, [mode, nodes, edges, pushToast]);
+
   const saveArchitecture = useCallback(
     async (saveVersion = false, versionLabel = "") => {
       if (!user) {
         pushToast({
           title: "Sign in to save blueprints",
-          description: "Your diagram can still be exported as PNG/SVG/PDF/JSON.",
+          description: "Your diagram can still be exported as PNG/SVG/PDF/JSON/Mermaid.",
           variant: "warning",
         });
         return;
       }
       setSaveState("saving");
       try {
-        // Strip transient runtime telemetry before persisting
         const cleanNodes = nodes.map((n) => {
           const restData = { ...(n.data as Record<string, unknown>) };
           delete restData.simMetric;
@@ -696,7 +836,9 @@ export function ArchitectureStudio({
     }
   };
 
-  const exportDiagram = async (fmt: "png" | "svg" | "pdf" | "json") => {
+  const exportDiagram = async (fmt: "png" | "svg" | "pdf" | "json" | "md") => {
+    const slugName = title.toLowerCase().replace(/\s+/g, "-") || "architecture";
+
     if (fmt === "json") {
       const blob = new Blob(
         [JSON.stringify({ title, kind: mode, layers, nodes, edges }, null, 2)],
@@ -705,9 +847,28 @@ export function ArchitectureStudio({
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${title.toLowerCase().replace(/\s+/g, "-")}.json`;
+      a.download = `${slugName}.json`;
       a.click();
       URL.revokeObjectURL(url);
+      return;
+    }
+
+    if (fmt === "md") {
+      const md = generateMarkdownDesignDoc(
+        title,
+        mode,
+        nodes,
+        edges,
+        validation?.score
+      );
+      const blob = new Blob([md], { type: "text/markdown" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${slugName}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+      pushToast({ title: "Exported Markdown Design Doc", variant: "success" });
       return;
     }
 
@@ -716,28 +877,36 @@ export function ArchitectureStudio({
     const exportBg = isDark ? "#09090b" : "#fafafa";
     try {
       if (fmt === "svg") {
-        const dataUrl = await toSvg(el, { backgroundColor: exportBg });
+        const dataUrl = await toSvg(el, {
+          backgroundColor: exportBg,
+          filter: shouldIncludeInExport,
+        });
         const a = document.createElement("a");
         a.href = dataUrl;
-        a.download = `${title.toLowerCase().replace(/\s+/g, "-")}.svg`;
+        a.download = `${slugName}.svg`;
         a.click();
       } else {
         const dataUrl = await toPng(el, {
           backgroundColor: exportBg,
           pixelRatio: 2,
+          filter: shouldIncludeInExport,
         });
         if (fmt === "png") {
           const a = document.createElement("a");
           a.href = dataUrl;
-          a.download = `${title.toLowerCase().replace(/\s+/g, "-")}.png`;
+          a.download = `${slugName}.png`;
           a.click();
         } else {
-          const pdf = new jsPDF({ orientation: "landscape", unit: "px", format: [1200, 720] });
+          const pdf = new jsPDF({
+            orientation: "landscape",
+            unit: "px",
+            format: [1200, 720],
+          });
           pdf.addImage(dataUrl, "PNG", 20, 20, 1160, 680);
-          pdf.save(`${title.toLowerCase().replace(/\s+/g, "-")}.pdf`);
+          pdf.save(`${slugName}.pdf`);
         }
       }
-      pushToast({ title: `Exported as ${fmt.toUpperCase()}`, variant: "success" });
+      pushToast({ title: `Exported clean ${fmt.toUpperCase()}`, variant: "success" });
     } catch {
       pushToast({ title: "Export failed", variant: "error" });
     }
@@ -786,8 +955,7 @@ export function ArchitectureStudio({
     [layers]
   );
 
-  // Merge layer visibility + live Run node telemetry without mutating base state
-  const displayNodes = useMemo(
+  const displayNodes: Node[] = useMemo(
     () =>
       nodes.map((n) => {
         const lid = String(n.data?.layerId || "default");
@@ -805,8 +973,7 @@ export function ArchitectureStudio({
     [nodes, visibleLayerSet, isRunning, runResult]
   );
 
-  // Merge live Run traffic coloring & animation onto edges
-  const displayEdges = useMemo(() => {
+  const displayEdges: Edge[] = useMemo(() => {
     const baseStroke = isDark ? "#52525b" : "#a1a1aa";
     return edges.map((e) => {
       if (!isRunning || !runResult) {
@@ -844,6 +1011,26 @@ export function ArchitectureStudio({
     });
   }, [edges, isRunning, runResult, isDark]);
 
+  const commandResults = useMemo(() => {
+    const q = commandQuery.trim().toLowerCase();
+    const matchingComps = components
+      .filter(
+        (c) =>
+          !q ||
+          c.name.toLowerCase().includes(q) ||
+          c.category.toLowerCase().includes(q) ||
+          c.id.toLowerCase().includes(q)
+      )
+      .slice(0, 8);
+    const matchingTpls = modeTemplates.filter(
+      (t) =>
+        !q ||
+        t.name.toLowerCase().includes(q) ||
+        t.description.toLowerCase().includes(q)
+    );
+    return { matchingComps, matchingTpls };
+  }, [commandQuery, components, modeTemplates]);
+
   const updateSelectedNodeData = (patch: Record<string, unknown>) => {
     if (!selectedNodeId) return;
     setSaveState("unsaved");
@@ -874,6 +1061,23 @@ export function ArchitectureStudio({
     );
   };
 
+  const rightTabs = useMemo(
+    () =>
+      mode === "HLD"
+        ? ([
+            { id: "inspector", label: "Inspector" },
+            { id: "validation", label: "Rules" },
+            { id: "sizing", label: "Sizing" },
+            { id: "layers", label: "Layers" },
+          ] as const)
+        : ([
+            { id: "inspector", label: "Inspector" },
+            { id: "validation", label: "Rules" },
+            { id: "layers", label: "Layers" },
+          ] as const),
+    [mode]
+  );
+
   const iconBtnCls =
     "inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800/80 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer";
   const activeIconBtnCls =
@@ -889,7 +1093,7 @@ export function ArchitectureStudio({
     >
       {/* ================= TOP STUDIO TOOLBAR ================= */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] px-3 py-2">
-        {/* Left: Mode badge + Editable Title + Save status */}
+        {/* Left: Mode badge + Editable Title + Quick Add ⌘K */}
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
@@ -914,10 +1118,24 @@ export function ArchitectureStudio({
               setTitle(e.target.value);
               setSaveState("unsaved");
             }}
-            className="bg-transparent text-sm font-semibold text-zinc-950 dark:text-white border border-transparent hover:border-zinc-200 dark:hover:border-zinc-700 focus:border-blue-500 rounded-md px-2 py-1 focus:outline-none w-40 sm:w-56 truncate"
+            className="bg-transparent text-sm font-semibold text-zinc-950 dark:text-white border border-transparent hover:border-zinc-200 dark:hover:border-zinc-700 focus:border-blue-500 rounded-md px-2 py-1 focus:outline-none w-36 sm:w-52 truncate"
           />
 
-          <span className="hidden xl:inline text-[11px] font-mono text-zinc-400 dark:text-zinc-500">
+          <button
+            type="button"
+            onClick={() => {
+              setCommandQuery("");
+              setCommandOpen(true);
+            }}
+            title="Quick Add & Actions (⌘K or /)"
+            className="hidden md:inline-flex h-7 items-center gap-1.5 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-2 text-[11px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 cursor-pointer"
+          >
+            <Command className="h-3 w-3" />
+            <span>Quick Add</span>
+            <kbd className="font-mono text-[10px] text-zinc-400">⌘K</kbd>
+          </button>
+
+          <span className="hidden 2xl:inline text-[11px] font-mono text-zinc-400 dark:text-zinc-500">
             {saveState === "saving"
               ? "Saving..."
               : saveState === "saved"
@@ -987,7 +1205,7 @@ export function ArchitectureStudio({
 
           <div className="h-5 w-px bg-zinc-200 dark:bg-zinc-800 mx-0.5" />
 
-          {/* Canvas Helpers: Auto-Layout, Note, Group, Snap, Grid, Fit */}
+          {/* Canvas Helpers: Auto-Layout, Note, Group, Snap, Grid, Fit, Clear */}
           <button
             type="button"
             className={iconBtnCls}
@@ -1039,6 +1257,15 @@ export function ArchitectureStudio({
             title="Fit View"
           >
             <Maximize2 className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            className={iconBtnCls}
+            onClick={handleClearCanvas}
+            disabled={nodes.length === 0 && edges.length === 0}
+            title="Clear Canvas (Undoable)"
+          >
+            <Eraser className="h-3.5 w-3.5" />
           </button>
 
           {/* Templates Dropdown */}
@@ -1100,14 +1327,17 @@ export function ArchitectureStudio({
                 onChange={(e) => {
                   const next = e.target.value as LoadProfileId;
                   setLoadProfile(next);
-                  if (isRunning) executeRun(next);
+                  setCustomRps(undefined);
+                  if (isRunning) executeRun(next, null);
                 }}
                 aria-label="Simulation load profile"
                 className="h-8 bg-zinc-50 dark:bg-zinc-900 px-2 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 border-r border-zinc-200 dark:border-zinc-700/80 focus:outline-none cursor-pointer"
               >
                 {LOAD_PROFILES.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.shortLabel}
+                    {customRps && p.id === loadProfile
+                      ? `Custom (${customRps.toLocaleString()})`
+                      : p.shortLabel}
                   </option>
                 ))}
               </select>
@@ -1171,7 +1401,7 @@ export function ArchitectureStudio({
               <Download className="h-3.5 w-3.5" />
             </button>
             <div className="hidden group-hover:block absolute right-0 top-full pt-1 z-50">
-              <div className="w-36 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] p-1 shadow-xl">
+              <div className="w-44 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] p-1 shadow-xl">
                 {(["png", "svg", "pdf", "json"] as const).map((fmt) => (
                   <button
                     key={fmt}
@@ -1182,6 +1412,23 @@ export function ArchitectureStudio({
                     Export {fmt}
                   </button>
                 ))}
+                <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
+                <button
+                  type="button"
+                  onClick={copyMermaidToClipboard}
+                  className="flex w-full items-center gap-1.5 rounded px-2.5 py-1.5 text-left text-xs text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                >
+                  <FileCode2 className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                  Copy Mermaid
+                </button>
+                <button
+                  type="button"
+                  onClick={() => exportDiagram("md")}
+                  className="flex w-full items-center gap-1.5 rounded px-2.5 py-1.5 text-left text-xs text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                >
+                  <FileCode2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  Design Doc (.md)
+                </button>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
@@ -1343,18 +1590,38 @@ export function ArchitectureStudio({
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onConnect={onConnect}
-              onInit={setRfInstance}
+              onInit={(inst) => {
+                setRfInstance(inst);
+                setZoomPct(Math.round(inst.getZoom() * 100));
+              }}
+              onMoveEnd={(_, viewport) => {
+                setZoomPct(Math.round(viewport.zoom * 100));
+              }}
+              onBeforeDelete={async () => {
+                pushHistorySnapshot();
+                return true;
+              }}
+              onNodesDelete={(deleted) => {
+                if (deleted.some((n) => n.id === selectedNodeId)) {
+                  setSelectedNodeId(null);
+                }
+              }}
+              onEdgesDelete={(deleted) => {
+                if (deleted.some((e) => e.id === selectedEdgeId)) {
+                  setSelectedEdgeId(null);
+                }
+              }}
               onNodeClick={(_, n) => {
                 setSelectedNodeId(n.id);
                 setSelectedEdgeId(null);
                 setRightOpen(true);
-                setRightTab("inspector");
+                if (rightTab !== "inspector") setRightTab("inspector");
               }}
               onEdgeClick={(_, e) => {
                 setSelectedEdgeId(e.id);
                 setSelectedNodeId(null);
                 setRightOpen(true);
-                setRightTab("inspector");
+                if (rightTab !== "inspector") setRightTab("inspector");
               }}
               onNodeContextMenu={(ev, n) => {
                 ev.preventDefault();
@@ -1400,8 +1667,8 @@ export function ArchitectureStudio({
               />
             </ReactFlow>
 
-            {/* Floating Validation & Status Pill */}
-            <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
+            {/* Floating Validation, Zoom & Console Pills (excluded from PNG/SVG exports) */}
+            <div className="studio-floating-ui absolute top-3 left-3 z-10 flex items-center gap-2">
               {validation && (
                 <button
                   type="button"
@@ -1425,6 +1692,15 @@ export function ArchitectureStudio({
                 </button>
               )}
 
+              <button
+                type="button"
+                onClick={() => rfInstance?.fitView({ padding: 0.2, duration: 250 })}
+                title="Reset / Fit Zoom"
+                className="rounded-full border border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-[#111114]/95 px-2.5 py-1.5 font-mono text-[11px] text-zinc-600 dark:text-zinc-400 shadow-sm hover:text-zinc-950 dark:hover:text-white cursor-pointer"
+              >
+                {zoomPct}%
+              </button>
+
               {runResult && !consoleOpen && (
                 <button
                   type="button"
@@ -1447,7 +1723,7 @@ export function ArchitectureStudio({
 
             {/* Multi-Select Alignment Floating Bar */}
             {selectedCount >= 2 && (
-              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-0.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-[#111114]/95 backdrop-blur px-2 py-1 shadow-lg">
+              <div className="studio-floating-ui absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-0.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-[#111114]/95 backdrop-blur px-2 py-1 shadow-lg">
                 <span className="px-2 font-mono text-[10px] font-medium text-zinc-500">
                   {selectedCount} selected
                 </span>
@@ -1507,7 +1783,7 @@ export function ArchitectureStudio({
             {contextMenu && (
               <div
                 style={{ top: contextMenu.y, left: contextMenu.x }}
-                className="fixed z-50 w-44 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] p-1 shadow-xl"
+                className="studio-floating-ui fixed z-50 w-44 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] p-1 shadow-xl"
               >
                 <button
                   type="button"
@@ -1534,15 +1810,7 @@ export function ArchitectureStudio({
                 <button
                   type="button"
                   onClick={() => {
-                    pushHistorySnapshot();
-                    setNodes((nds) => nds.filter((n) => n.id !== contextMenu.nodeId));
-                    setEdges((eds) =>
-                      eds.filter(
-                        (e) =>
-                          e.source !== contextMenu.nodeId &&
-                          e.target !== contextMenu.nodeId
-                      )
-                    );
+                    deleteNodeAndConnectedEdges(contextMenu.nodeId);
                     setContextMenu(null);
                   }}
                   className="block w-full rounded px-3 py-1.5 text-left text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 cursor-pointer"
@@ -1559,9 +1827,14 @@ export function ArchitectureStudio({
               result={runResult}
               isRunning={isRunning}
               loadProfile={loadProfile}
+              customRps={customRps}
               onChangeProfile={(p) => {
                 setLoadProfile(p);
-                executeRun(p);
+                executeRun(p, null);
+              }}
+              onChangeCustomRps={(rps) => {
+                setCustomRps(rps);
+                executeRun(loadProfile, rps ?? null);
               }}
               onRun={() => executeRun()}
               onStop={stopRun}
@@ -1571,22 +1844,26 @@ export function ArchitectureStudio({
           )}
         </div>
 
-        {/* Right: Inspector / Validation / Layers */}
+        {/* Right: Inspector / Rules / Sizing / Layers */}
         {rightOpen && (
-          <aside className="w-76 shrink-0 border-l border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] flex flex-col min-h-0">
-            <div className="grid grid-cols-3 border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium">
-              {(["inspector", "validation", "layers"] as const).map((tab) => (
+          <aside className="w-78 shrink-0 border-l border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] flex flex-col min-h-0">
+            <div
+              className={`grid ${
+                rightTabs.length === 4 ? "grid-cols-4" : "grid-cols-3"
+              } border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium`}
+            >
+              {rightTabs.map((tab) => (
                 <button
-                  key={tab}
+                  key={tab.id}
                   type="button"
-                  onClick={() => setRightTab(tab)}
-                  className={`py-2.5 capitalize cursor-pointer border-b-2 transition-colors ${
-                    rightTab === tab
+                  onClick={() => setRightTab(tab.id)}
+                  className={`py-2.5 cursor-pointer border-b-2 transition-colors ${
+                    rightTab === tab.id
                       ? "border-blue-600 dark:border-blue-500 text-zinc-950 dark:text-white bg-zinc-50/70 dark:bg-zinc-900/50"
                       : "border-transparent text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
                   }`}
                 >
-                  {tab}
+                  {tab.label}
                 </button>
               ))}
             </div>
@@ -1602,13 +1879,9 @@ export function ArchitectureStudio({
                         </span>
                         <button
                           type="button"
-                          onClick={() => {
-                            pushHistorySnapshot();
-                            setNodes((nds) => nds.filter((n) => n.id !== selectedNode.id));
-                            setSelectedNodeId(null);
-                          }}
+                          onClick={() => deleteNodeAndConnectedEdges(selectedNode.id)}
                           className="text-rose-600 dark:text-rose-400 hover:opacity-80 cursor-pointer"
-                          title="Remove component"
+                          title="Remove component & connected edges"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1887,8 +2160,11 @@ export function ArchitectureStudio({
                   ) : (
                     <div className="text-xs text-zinc-500 dark:text-zinc-400 space-y-4">
                       <p className="leading-relaxed">
-                        Select any node or edge to configure replicas, caching strategies,
-                        protocols, or routing. Press{" "}
+                        Select any node or edge to configure properties, press{" "}
+                        <kbd className="rounded border border-zinc-300 dark:border-zinc-700 px-1 py-0.5 font-mono text-[10px]">
+                          ⌘K
+                        </kbd>{" "}
+                        to quick-add components, or{" "}
                         <kbd className="rounded border border-zinc-300 dark:border-zinc-700 px-1 py-0.5 font-mono text-[10px]">
                           ⌘Enter
                         </kbd>{" "}
@@ -1906,6 +2182,12 @@ export function ArchitectureStudio({
                           <span className="text-zinc-500">Connections</span>
                           <span className="font-semibold text-zinc-900 dark:text-zinc-100">
                             {edges.length}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-zinc-500">Zoom</span>
+                          <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                            {zoomPct}%
                           </span>
                         </div>
                         <div className="flex justify-between">
@@ -2004,6 +2286,175 @@ export function ArchitectureStudio({
                 </div>
               )}
 
+              {rightTab === "sizing" && mode === "HLD" && (
+                <div className="space-y-3.5">
+                  <div className="flex items-center gap-1.5">
+                    <Calculator className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                    <span className="font-mono text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
+                      Capacity Estimator
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[10px] font-medium text-zinc-500 mb-1">
+                        DAU
+                      </label>
+                      <input
+                        type="number"
+                        min={1000}
+                        step={100000}
+                        value={capacityInput.dau}
+                        onChange={(e) =>
+                          setCapacityInput((p) => ({
+                            ...p,
+                            dau: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2 py-1 font-mono text-xs text-zinc-950 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-medium text-zinc-500 mb-1">
+                        Reqs / User / Day
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={capacityInput.requestsPerUserPerDay}
+                        onChange={(e) =>
+                          setCapacityInput((p) => ({
+                            ...p,
+                            requestsPerUserPerDay: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2 py-1 font-mono text-xs text-zinc-950 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-medium text-zinc-500 mb-1">
+                        Read : Write Ratio
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={capacityInput.readToWriteRatio}
+                        onChange={(e) =>
+                          setCapacityInput((p) => ({
+                            ...p,
+                            readToWriteRatio: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2 py-1 font-mono text-xs text-zinc-950 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-medium text-zinc-500 mb-1">
+                        Payload (KB)
+                      </label>
+                      <input
+                        type="number"
+                        min={0.5}
+                        step={0.5}
+                        value={capacityInput.avgPayloadKb}
+                        onChange={(e) =>
+                          setCapacityInput((p) => ({
+                            ...p,
+                            avgPayloadKb: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2 py-1 font-mono text-xs text-zinc-950 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-medium text-zinc-500 mb-1">
+                        Peak Multiplier
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={25}
+                        value={capacityInput.peakMultiplier}
+                        onChange={(e) =>
+                          setCapacityInput((p) => ({
+                            ...p,
+                            peakMultiplier: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2 py-1 font-mono text-xs text-zinc-950 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-medium text-zinc-500 mb-1">
+                        Retention (Years)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={15}
+                        value={capacityInput.retentionYears}
+                        onChange={(e) =>
+                          setCapacityInput((p) => ({
+                            ...p,
+                            retentionYears: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2 py-1 font-mono text-xs text-zinc-950 dark:text-white"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Computed Back-of-the-Envelope Readout */}
+                  <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 p-3 space-y-2 font-mono text-[11px] tabular-nums">
+                    <div className="flex justify-between">
+                      <span className="text-zinc-500">Avg QPS (R/W)</span>
+                      <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                        {capacityEstimate.avgTotalRps.toLocaleString()}/s ({capacityEstimate.avgReadRps.toLocaleString()}R · {capacityEstimate.avgWriteRps.toLocaleString()}W)
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-zinc-500">Peak QPS</span>
+                      <span className="font-semibold text-blue-600 dark:text-blue-400">
+                        {capacityEstimate.peakTotalRps.toLocaleString()} req/s
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-zinc-500">Peak Bandwidth</span>
+                      <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                        {capacityEstimate.peakBandwidthMBps} MB/s
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-zinc-500">
+                        Storage ({capacityInput.retentionYears}y)
+                      </span>
+                      <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                        {capacityEstimate.totalStorageTb} TB
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-zinc-500">Hot Cache (20%)</span>
+                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                        {capacityEstimate.recommendedCacheGb} GB RAM
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = Math.max(10, capacityEstimate.peakTotalRps);
+                      setCustomRps(target);
+                      executeRun(loadProfile, target);
+                    }}
+                    className="w-full inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition-colors cursor-pointer"
+                  >
+                    <Play className="h-3 w-3 fill-current" />
+                    Simulate Peak ({capacityEstimate.peakTotalRps.toLocaleString()} RPS)
+                  </button>
+                </div>
+              )}
+
               {rightTab === "layers" && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -2066,6 +2517,158 @@ export function ArchitectureStudio({
           </aside>
         )}
       </div>
+
+      {/* ================= QUICK-ADD COMMAND PALETTE (⌘K) ================= */}
+      {commandOpen && (
+        <div
+          onClick={() => setCommandOpen(false)}
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 backdrop-blur-2xs pt-20 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] shadow-2xl overflow-hidden"
+          >
+            <div className="flex items-center gap-2.5 border-b border-zinc-200 dark:border-zinc-800 px-3.5 py-2.5">
+              <Search className="h-4 w-4 text-zinc-400 shrink-0" />
+              <input
+                ref={cmdInputRef}
+                value={commandQuery}
+                onChange={(e) => setCommandQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && commandResults.matchingComps.length > 0) {
+                    addComponentAt(commandResults.matchingComps[0]);
+                    setCommandOpen(false);
+                  }
+                }}
+                placeholder={`Type to add ${mode} components, load templates, or run actions...`}
+                className="flex-1 bg-transparent text-xs text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:outline-none"
+              />
+              <kbd className="rounded border border-zinc-200 dark:border-zinc-700 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+                ESC
+              </kbd>
+            </div>
+
+            <div className="max-h-80 overflow-y-auto p-2 space-y-3">
+              {commandResults.matchingComps.length > 0 && (
+                <div>
+                  <div className="px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                    Add Component (Enter)
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                    {commandResults.matchingComps.map((comp) => (
+                      <button
+                        key={comp.id}
+                        type="button"
+                        onClick={() => {
+                          addComponentAt(comp);
+                          setCommandOpen(false);
+                        }}
+                        className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer"
+                      >
+                        <div
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
+                          style={{ backgroundColor: `${comp.color}18`, color: comp.color }}
+                        >
+                          <ComponentIcon name={comp.icon} className="h-3.5 w-3.5" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-medium text-zinc-900 dark:text-zinc-100">
+                            {comp.name}
+                          </div>
+                          <div className="truncate text-[10px] text-zinc-500">
+                            {comp.category}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {commandResults.matchingTpls.length > 0 && (
+                <div>
+                  <div className="px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                    Starter Templates
+                  </div>
+                  <div className="space-y-0.5">
+                    {commandResults.matchingTpls.map((tpl) => (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => handleApplyTemplate(tpl.id)}
+                        className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                      >
+                        <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                          {tpl.name}
+                        </span>
+                        <span className="font-mono text-[10px] text-zinc-500">
+                          {tpl.category}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <div className="px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                  Quick Actions
+                </div>
+                <div className="grid grid-cols-2 gap-1 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      executeRun();
+                      setCommandOpen(false);
+                    }}
+                    className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                  >
+                    <Play className="h-3.5 w-3.5 text-emerald-500" />
+                    Run Live Simulation
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleAutoLayout();
+                      setCommandOpen(false);
+                    }}
+                    className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                  >
+                    <Workflow className="h-3.5 w-3.5 text-blue-500" />
+                    Auto-Layout Topology
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void copyMermaidToClipboard();
+                      setCommandOpen(false);
+                    }}
+                    className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                  >
+                    <FileCode2 className="h-3.5 w-3.5 text-blue-500" />
+                    Copy Mermaid Code
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleTheme();
+                      setCommandOpen(false);
+                    }}
+                    className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                  >
+                    {isDark ? (
+                      <Sun className="h-3.5 w-3.5 text-amber-500" />
+                    ) : (
+                      <Moon className="h-3.5 w-3.5 text-zinc-500" />
+                    )}
+                    Toggle Day / Dark Mode
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ================= AI / DETERMINISTIC REVIEW MODAL ================= */}
       {reviewOpen && aiReview && (
@@ -2192,9 +2795,10 @@ export function ArchitectureStudio({
             </div>
             <div className="divide-y divide-zinc-100 dark:divide-zinc-800 text-xs">
               {[
+                { key: "⌘ / Ctrl + K  or  /", desc: "Quick-Add Command Palette" },
                 { key: "⌘ / Ctrl + Enter", desc: "Run / Stop live simulation" },
                 { key: "V / H", desc: "Switch between Select and Pan Hand tool" },
-                { key: "⌘ / Ctrl + Z", desc: "Undo last change" },
+                { key: "⌘ / Ctrl + Z", desc: "Undo last change (including Delete/Clear)" },
                 { key: "⌘ / Ctrl + ⇧ + Z", desc: "Redo change" },
                 { key: "⌘ / Ctrl + C / V", desc: "Copy & paste selected components" },
                 { key: "⌘ / Ctrl + \\", desc: "Toggle Focus Mode (hide sidebars)" },

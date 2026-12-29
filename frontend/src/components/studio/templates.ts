@@ -98,19 +98,19 @@ export const STUDIO_TEMPLATES: StudioTemplate[] = [
         id: "ev-kafka",
         type: "systemNode",
         position: { x: 800, y: 80 },
-        data: { componentType: "kafka", label: "Kafka Event Bus", icon: "Waves", color: "#d97706", config: { partitions: 12, replication: true } },
+        data: { componentType: "kafka", label: "Kafka Event Bus", icon: "Activity", color: "#d97706", config: { partitions: 12, replicationFactor: 3 } },
       },
       {
         id: "ev-redis",
         type: "systemNode",
         position: { x: 800, y: 240 },
-        data: { componentType: "redis", label: "Read Projection Cache", icon: "Flame", color: "#ea580c", config: { replication: true, sharding: true } },
+        data: { componentType: "redis", label: "Read Projection Cache", icon: "Flame", color: "#ea580c", config: { replication: true, memoryGb: 32 } },
       },
       {
         id: "ev-db",
         type: "systemNode",
         position: { x: 1056, y: 160 },
-        data: { componentType: "postgresql", label: "Event Store DB", icon: "Database", color: "#2563eb", config: { replication: true, readReplicas: 2 } },
+        data: { componentType: "postgresql", label: "Event Store DB", icon: "Database", color: "#2563eb", config: { replication: true, readReplicas: 2, sharding: "None" } },
       },
     ],
     edges: [
@@ -158,7 +158,7 @@ export const STUDIO_TEMPLATES: StudioTemplate[] = [
         id: "pay-db",
         type: "systemNode",
         position: { x: 816, y: 176 },
-        data: { componentType: "postgresql", label: "Double-Entry Ledger", icon: "Database", color: "#2563eb", config: { replication: true, sharding: true, readReplicas: 2 } },
+        data: { componentType: "postgresql", label: "Double-Entry Ledger", icon: "Database", color: "#2563eb", config: { replication: true, sharding: "Hash Sharding (Citus)", readReplicas: 2 } },
       },
       {
         id: "pay-q",

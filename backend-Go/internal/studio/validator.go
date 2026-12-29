@@ -86,6 +86,35 @@ func getNodeConfigBool(n CanvasNode, key string) bool {
 	return false
 }
 
+func getNodeConfigString(n CanvasNode, key string) string {
+	if n.Data == nil {
+		return ""
+	}
+	if cfg, ok := n.Data["config"].(map[string]interface{}); ok {
+		if v, ok := cfg[key].(string); ok {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+func isDatabaseNodeReplicated(n CanvasNode, ct string) bool {
+	if strings.Contains(ct, "cassandra") || strings.Contains(ct, "dynamo") {
+		return true
+	}
+	if getNodeConfigBool(n, "replication") || getNodeConfigBool(n, "sharded") || getNodeConfigBool(n, "globalTables") {
+		return true
+	}
+	if getNodeConfigInt(n, "replicas", 1) > 1 || getNodeConfigInt(n, "readReplicas", 0) > 0 || getNodeConfigInt(n, "replicaSetSize", 1) > 1 {
+		return true
+	}
+	sharding := strings.ToLower(getNodeConfigString(n, "sharding"))
+	if sharding != "" && sharding != "none" {
+		return true
+	}
+	engine := strings.ToLower(getNodeConfigString(n, "engine"))
+	return strings.Contains(engine, "sharded")
+}
 // ValidateArchitecture performs deterministic rule-based analysis on an HLD or LLD diagram.
 func ValidateArchitecture(nodes []CanvasNode, edges []CanvasEdge, kind string) ValidationReport {
 	if strings.ToUpper(kind) == "LLD" {
@@ -141,7 +170,7 @@ func ValidateArchitecture(nodes []CanvasNode, edges []CanvasEdge, kind string) V
 		case strings.Contains(ct, "postgres") || strings.Contains(ct, "mysql") || strings.Contains(ct, "mongo") || strings.Contains(ct, "cassandra") || strings.Contains(ct, "dynamo") || strings.Contains(ct, "elastic") || strings.Contains(ct, "database"):
 			hasDB = true
 			dbNodes = append(dbNodes, n)
-			if getNodeConfigBool(n, "replication") || getNodeConfigInt(n, "replicas", 1) > 1 || strings.Contains(ct, "cassandra") || strings.Contains(ct, "dynamo") {
+			if isDatabaseNodeReplicated(n, ct) {
 				hasReplicatedDB = true
 			}
 		case strings.Contains(ct, "redis") || strings.Contains(ct, "cache") || strings.Contains(ct, "memcached"):
@@ -400,15 +429,27 @@ func validateLLDArchitecture(nodes []CanvasNode, edges []CanvasEdge) ValidationR
 		degree[e.Target]++
 	}
 
+	entityCount := 0
 	for _, n := range nodes {
+		if n.Type == "annotation" || n.Type == "group" {
+			continue
+		}
+		entityCount++
+	}
+
+	for _, n := range nodes {
+		if n.Type == "annotation" || n.Type == "group" {
+			continue
+		}
 		ct := getNodeComponentType(n)
+		stereotype := strings.ToLower(getNodeConfigString(n, "stereotype"))
 		counts[ct]++
-		if strings.Contains(ct, "interface") || strings.Contains(ct, "abstract") {
+		if strings.Contains(ct, "interface") || strings.Contains(ct, "abstract") || stereotype == "interface" || stereotype == "abstract" {
 			interfaces++
-		} else if n.Type != "annotation" {
+		} else {
 			classes++
 		}
-		if degree[n.ID] == 0 && len(nodes) > 1 && n.Type != "annotation" {
+		if degree[n.ID] == 0 && entityCount > 1 {
 			orphans++
 			findings = append(findings, ValidationFinding{
 				ID:             fmt.Sprintf("lld-orphan-%s", n.ID),
@@ -454,7 +495,7 @@ func validateLLDArchitecture(nodes []CanvasNode, edges []CanvasEdge) ValidationR
 	if len(edges) > 0 {
 		passed++
 	}
-	if orphans == 0 && len(nodes) > 0 {
+	if orphans == 0 && entityCount > 0 {
 		passed++
 	}
 

@@ -1,4 +1,4 @@
-import { Edge, Node } from "@xyflow/react";
+import type { Edge, Node } from "@xyflow/react";
 
 /**
  * Pure deterministic topological DAG auto-layout (Left-to-Right or Top-to-Bottom).

@@ -1,4 +1,4 @@
-import { Edge, Node } from "@xyflow/react";
+import type { Edge, Node } from "@xyflow/react";
 
 export type LoadProfileId = "normal" | "peak" | "spike" | "chaos";
 
@@ -91,7 +91,13 @@ export interface StudioRunResult {
   nodeMetrics: Record<string, NodeSimMetric>;
   edgeMetrics: Record<string, EdgeSimMetric>;
   logs: RunTraceLog[];
-  recommendations: { id: string; nodeId?: string; title: string; detail: string; severity: "error" | "warning" | "info" }[];
+  recommendations: {
+    id: string;
+    nodeId?: string;
+    title: string;
+    detail: string;
+    severity: "error" | "warning" | "info";
+  }[];
 }
 
 const ENTRY_TYPES = new Set([
@@ -138,7 +144,89 @@ const QUEUE_TYPES = new Set([
   "pubsub",
 ]);
 
-function getBaseCapacityAndCost(type: string, cfg: Record<string, unknown>): {
+const SIDECAR_TYPES = new Set([
+  "prometheus",
+  "grafana",
+  "opentelemetry",
+  "logging",
+  "monitoring",
+  "service-discovery",
+  "config-server",
+  "auth-service",
+]);
+
+export function isShardedConfig(cfg: Record<string, unknown>): boolean {
+  if (typeof cfg.sharding === "string") {
+    const val = cfg.sharding.trim().toLowerCase();
+    if (val !== "" && val !== "none" && val !== "false") return true;
+  } else if (cfg.sharding === true) {
+    return true;
+  }
+  if (cfg.sharded === true) return true;
+  if (Number(cfg.shards ?? 0) > 1) return true;
+  if (typeof cfg.engine === "string" && cfg.engine.toLowerCase().includes("sharded")) {
+    return true;
+  }
+  return false;
+}
+
+export function isReplicatedConfig(cfg: Record<string, unknown>): boolean {
+  if (typeof cfg.replication === "string") {
+    const val = cfg.replication.trim().toLowerCase();
+    return val !== "" && val !== "none" && val !== "single-region" && val !== "false";
+  }
+  if (cfg.replication === true) return true;
+  if (
+    cfg.multiAz === true ||
+    cfg.multiRegion === true ||
+    cfg.globalTables === true ||
+    cfg.quorumQueues === true ||
+    cfg.globalLoadBalancing === true
+  ) {
+    return true;
+  }
+  if (Number(cfg.readReplicas ?? 0) > 0) return true;
+  if (Number(cfg.replicaSetSize ?? 1) > 1) return true;
+  if (Number(cfg.replicationFactor ?? 1) > 1) return true;
+  return false;
+}
+
+function isCacheComponent(type: string): boolean {
+  const t = type.toLowerCase();
+  return CACHE_TYPES.has(t) || t.includes("redis") || t.includes("cache");
+}
+
+function isDbComponent(type: string): boolean {
+  const t = type.toLowerCase();
+  return (
+    DB_TYPES.has(t) ||
+    t.includes("postgres") ||
+    t.includes("mysql") ||
+    t.includes("mongo") ||
+    t.includes("cassandra") ||
+    t.includes("dynamo") ||
+    t.includes("elastic") ||
+    t.includes("db")
+  );
+}
+
+function isSidecarComponent(type: string): boolean {
+  const t = type.toLowerCase();
+  return (
+    SIDECAR_TYPES.has(t) ||
+    t.includes("prometheus") ||
+    t.includes("grafana") ||
+    t.includes("otel") ||
+    t.includes("opentelemetry") ||
+    t.includes("logging") ||
+    t.includes("monitoring")
+  );
+}
+
+export function getBaseCapacityAndCost(
+  type: string,
+  cfg: Record<string, unknown>
+): {
   baseCapacity: number;
   baseLatencyMs: number;
   monthlyCost: number;
@@ -146,8 +234,8 @@ function getBaseCapacityAndCost(type: string, cfg: Record<string, unknown>): {
   const t = type.toLowerCase();
   const replicas = Math.max(1, Number(cfg.replicas ?? 1) || 1);
   const readReplicas = Math.max(0, Number(cfg.readReplicas ?? 0) || 0);
-  const hasReplication = Boolean(cfg.replication || cfg.multiAz || cfg.multiRegion);
-  const hasSharding = Boolean(cfg.sharding || Number(cfg.shards ?? 0) > 1);
+  const hasReplication = isReplicatedConfig(cfg);
+  const hasSharding = isShardedConfig(cfg);
   const rateLimit = Number(cfg.rateLimitRps ?? 0) || 0;
 
   if (t.includes("client") || t.includes("browser") || t.includes("mobile")) {
@@ -156,44 +244,80 @@ function getBaseCapacityAndCost(type: string, cfg: Record<string, unknown>): {
   if (t.includes("dns") || t.includes("cdn") || t.includes("waf")) {
     return { baseCapacity: 250000, baseLatencyMs: 8, monthlyCost: 140 };
   }
-  if (t.includes("load-balancer") || t.includes("lb")) {
+  if (t.includes("load-balancer") || t === "lb" || t.includes("reverse-proxy")) {
+    const haMult = Math.max(replicas, hasReplication ? 2 : 1);
     return {
-      baseCapacity: 80000 * (hasReplication ? 1.5 : 1),
+      baseCapacity: 55000 * haMult,
       baseLatencyMs: 4,
-      monthlyCost: 110 * (hasReplication ? 2 : 1),
+      monthlyCost: 110 * haMult,
     };
   }
   if (t.includes("gateway")) {
-    const cap = rateLimit > 0 ? rateLimit * Math.max(1, replicas) : 14000 * replicas;
+    const cap = rateLimit > 0 ? Math.max(rateLimit, 6000 * replicas) : 14000 * replicas;
     return { baseCapacity: cap, baseLatencyMs: 9, monthlyCost: 160 * replicas };
   }
-  if (CACHE_TYPES.has(t) || t.includes("redis") || t.includes("cache")) {
+  if (isCacheComponent(t)) {
     const mult = (hasReplication ? 1.8 : 1) * (hasSharding ? 2.5 : 1) * replicas;
     return { baseCapacity: 45000 * mult, baseLatencyMs: 2.5, monthlyCost: 220 * Math.ceil(mult) };
   }
-  if (QUEUE_TYPES.has(t) || t.includes("kafka") || t.includes("queue")) {
+  if (QUEUE_TYPES.has(t) || t.includes("kafka") || t.includes("rabbit") || t.includes("sqs") || t.includes("pubsub")) {
     const partitions = Math.max(1, Number(cfg.partitions ?? 6) || 6);
     return {
       baseCapacity: 12000 * Math.min(partitions, 24),
       baseLatencyMs: 6,
-      monthlyCost: 340 + partitions * 12,
+      monthlyCost: 320 + partitions * 12,
     };
   }
-  if (DB_TYPES.has(t) || t.includes("postgres") || t.includes("sql") || t.includes("mongo") || t.includes("db")) {
+  if (t.includes("cassandra")) {
+    const ringNodes = Math.max(3, Number(cfg.nodes ?? 6) || 6);
+    return {
+      baseCapacity: 9000 * ringNodes,
+      baseLatencyMs: 7,
+      monthlyCost: 260 * ringNodes,
+    };
+  }
+  if (t.includes("dynamo")) {
+    const dax = Boolean(cfg.daxCache);
+    const globalMult = cfg.globalTables ? 2 : 1;
+    return {
+      baseCapacity: 65000 * globalMult,
+      baseLatencyMs: dax ? 3 : 8,
+      monthlyCost: 480 * globalMult + (dax ? 240 : 0),
+    };
+  }
+  if (t.includes("mongo")) {
+    const members = Math.max(1, Number(cfg.replicaSetSize ?? 3) || 3);
+    const shardBoost = hasSharding ? 3.0 : 1;
+    return {
+      baseCapacity: Math.round(5200 * (1 + (members - 1) * 0.5) * shardBoost),
+      baseLatencyMs: 11,
+      monthlyCost: Math.round(310 * members * (hasSharding ? 2 : 1)),
+    };
+  }
+  if (isDbComponent(t)) {
     const readBoost = 1 + readReplicas * 0.85;
     const shardBoost = hasSharding ? 3.2 : 1;
     const haBoost = hasReplication ? 1.25 : 1;
     const cap = 4200 * readBoost * shardBoost * haBoost;
-    const cost = 420 * (1 + readReplicas) * (hasReplication ? 1.5 : 1) * (hasSharding ? 2 : 1);
+    const cost = 420 * (1 + readReplicas) * (hasReplication ? 1.4 : 1) * (hasSharding ? 2 : 1);
     return { baseCapacity: cap, baseLatencyMs: 14, monthlyCost: Math.round(cost) };
   }
-  if (t.includes("object") || t.includes("s3") || t.includes("blob") || t.includes("storage")) {
-    return { baseCapacity: 90000, baseLatencyMs: 18, monthlyCost: 95 };
+  if (t.includes("kubernetes")) {
+    const minNodes = Math.max(2, Number(cfg.minNodes ?? 3) || 3);
+    const hpaBoost = cfg.hpaEnabled ? 1.8 : 1;
+    return {
+      baseCapacity: Math.round(9000 * minNodes * hpaBoost),
+      baseLatencyMs: 12,
+      monthlyCost: 210 * minNodes,
+    };
   }
-  if (t.includes("metric") || t.includes("log") || t.includes("trace") || t.includes("prom") || t.includes("monitor")) {
-    return { baseCapacity: 120000, baseLatencyMs: 3, monthlyCost: 180 };
+  if (t.includes("object") || t.includes("s3") || t.includes("block") || t.includes("file") || t.includes("lake")) {
+    return { baseCapacity: 90000, baseLatencyMs: 18, monthlyCost: hasReplication ? 190 : 95 };
   }
-  // App / microservice / worker / compute
+  if (isSidecarComponent(t)) {
+    return { baseCapacity: 120000, baseLatencyMs: 3, monthlyCost: 165 * replicas };
+  }
+  // App / microservice / monolith / web-server / compute
   return {
     baseCapacity: 5500 * replicas,
     baseLatencyMs: 16,
@@ -210,16 +334,33 @@ export function runStudioSimulation(
   mode: "HLD" | "LLD",
   nodes: Node[],
   edges: Edge[],
-  profileId: LoadProfileId = "normal"
+  profileId: LoadProfileId = "normal",
+  customRps?: number
 ): StudioRunResult {
-  const profile = LOAD_PROFILES.find((p) => p.id === profileId) || LOAD_PROFILES[0];
+  const baseProfile = LOAD_PROFILES.find((p) => p.id === profileId) || LOAD_PROFILES[0];
+  const effectiveTargetRps =
+    typeof customRps === "number" && Number.isFinite(customRps) && customRps > 0
+      ? Math.round(customRps)
+      : baseProfile.targetRps;
+
+  const profile: LoadProfile =
+    effectiveTargetRps !== baseProfile.targetRps
+      ? {
+          ...baseProfile,
+          targetRps: effectiveTargetRps,
+          label: `${
+            baseProfile.id === "chaos" ? "Chaos" : "Custom"
+          } · ${effectiveTargetRps.toLocaleString()} RPS`,
+          shortLabel: `${Math.round(effectiveTargetRps / 100) / 10}k RPS`,
+        }
+      : baseProfile;
+
   const ts = nowTimeStr();
 
   if (mode === "LLD") {
     return runLldExecution(nodes, edges, profile, ts);
   }
 
-  // Filter out visual-only nodes (annotations, groups)
   const activeGraphNodes = nodes.filter(
     (n) => n.type !== "annotation" && n.type !== "group"
   );
@@ -260,7 +401,7 @@ export function runStudioSimulation(
         {
           id: "rec-empty",
           title: "Empty Topology",
-          detail: "Drag components from the left palette or open Templates to get started.",
+          detail: "Drag components from the left palette, press ⌘K, or open Templates to begin.",
           severity: "info",
         },
       ],
@@ -276,13 +417,12 @@ export function runStudioSimulation(
     inDegree.set(n.id, 0);
   }
   for (const e of edges) {
-    if (nodeMap.has(e.source) && nodeMap.has(e.target)) {
+    if (nodeMap.has(e.source) && nodeMap.has(e.target) && e.source !== e.target) {
       outgoing.get(e.source)!.push(e);
       inDegree.set(e.target, (inDegree.get(e.target) || 0) + 1);
     }
   }
 
-  // Pick entry nodes: clients/zero-in-degree nodes
   let entryIds = activeGraphNodes
     .filter((n) => {
       const t = String(n.data?.componentType || "").toLowerCase();
@@ -304,26 +444,29 @@ export function runStudioSimulation(
     timestamp: ts,
     level: "INFO",
     source: "simulator",
-    message: `Starting ${profile.label} run from ${entryIds.length} entry point(s) across ${activeGraphNodes.length} components.`,
+    message: `Running ${profile.label} from ${entryIds.length} entry node(s) across ${activeGraphNodes.length} components.`,
   });
 
-  // Propagate traffic with bounded BFS (prevents infinite loops on cycles)
+  // Incremental delta traffic propagation (accurately handles diamond/converging DAGs!)
   const rpsAtNode = new Map<string, number>();
-  const visitedDepth = new Map<string, number>();
-  const queue: { id: string; rps: number; depth: number }[] = [];
+  const edgeRpsAcc = new Map<string, number>();
+  const maxHopReached = new Map<string, number>();
+  const queue: { id: string; deltaRps: number; depth: number }[] = [];
 
   const rpsPerEntry = profile.targetRps / entryIds.length;
   for (const id of entryIds) {
     rpsAtNode.set(id, rpsPerEntry);
-    visitedDepth.set(id, 0);
-    queue.push({ id, rps: rpsPerEntry, depth: 0 });
+    maxHopReached.set(id, 0);
+    queue.push({ id, deltaRps: rpsPerEntry, depth: 0 });
   }
 
   let hasCycleWarning = false;
+  let steps = 0;
 
-  while (queue.length > 0) {
+  while (queue.length > 0 && steps < 600) {
+    steps++;
     const cur = queue.shift()!;
-    if (cur.depth > 14) {
+    if (cur.depth >= 12) {
       hasCycleWarning = true;
       continue;
     }
@@ -331,59 +474,78 @@ export function runStudioSimulation(
     const outEdges = outgoing.get(cur.id) || [];
     if (outEdges.length === 0) continue;
 
-    // Check if sibling targets include a cache + database -> cache offloads DB traffic!
-    const cacheTargets = outEdges.filter((e) => {
-      const targetNode = nodeMap.get(e.target);
-      const t = String(targetNode?.data?.componentType || "").toLowerCase();
-      return CACHE_TYPES.has(t) || t.includes("redis") || t.includes("cache");
-    });
-    const dbTargets = outEdges.filter((e) => {
-      const targetNode = nodeMap.get(e.target);
-      const t = String(targetNode?.data?.componentType || "").toLowerCase();
-      return DB_TYPES.has(t) || t.includes("postgres") || t.includes("sql") || t.includes("db");
-    });
+    // Separate primary data-plane edges from sidecar (observability/discovery/auth) edges
+    const sidecarEdges: Edge[] = [];
+    const dataPlaneEdges: Edge[] = [];
 
-    const hasCacheBypass = cacheTargets.length > 0 && dbTargets.length > 0;
+    for (const e of outEdges) {
+      const targetNode = nodeMap.get(e.target);
+      const t = String(targetNode?.data?.componentType || "").toLowerCase();
+      if (isSidecarComponent(t)) {
+        sidecarEdges.push(e);
+      } else {
+        dataPlaneEdges.push(e);
+      }
+    }
+
+    // If ALL outgoing edges go to sidecars (e.g. Prometheus -> Grafana), treat them as primary flow
+    const effectivePrimary = dataPlaneEdges.length > 0 ? dataPlaneEdges : sidecarEdges;
+    const effectiveSidecars = dataPlaneEdges.length > 0 ? sidecarEdges : [];
+
+    const cacheTargets = effectivePrimary.filter((e) => {
+      const t = String(nodeMap.get(e.target)?.data?.componentType || "");
+      return isCacheComponent(t);
+    });
+    const dbTargets = effectivePrimary.filter((e) => {
+      const t = String(nodeMap.get(e.target)?.data?.componentType || "");
+      return isDbComponent(t) && !isCacheComponent(t);
+    });
+    const otherPrimaryTargets = effectivePrimary.filter(
+      (e) => !cacheTargets.includes(e) && !dbTargets.includes(e)
+    );
+
+    const hasCacheDbPair = cacheTargets.length > 0 && dbTargets.length > 0;
     const cacheHitRatio = profile.id === "chaos" ? 0.15 : 0.82;
 
-    for (const edge of outEdges) {
-      const targetNode = nodeMap.get(edge.target);
-      if (!targetNode) continue;
-      const targetType = String(targetNode.data?.componentType || "").toLowerCase();
-
-      let edgeRps = cur.rps / outEdges.length;
-
-      if (hasCacheBypass) {
-        if (CACHE_TYPES.has(targetType) || targetType.includes("redis") || targetType.includes("cache")) {
-          edgeRps = cur.rps / cacheTargets.length;
-        } else if (DB_TYPES.has(targetType) || targetType.includes("postgres") || targetType.includes("sql") || targetType.includes("db")) {
-          // Only cache misses + writes hit DB
-          edgeRps = (cur.rps * (1 - cacheHitRatio)) / dbTargets.length;
+    for (const edge of effectivePrimary) {
+      let edgeDelta = 0;
+      if (hasCacheDbPair) {
+        if (cacheTargets.includes(edge)) {
+          edgeDelta = cur.deltaRps / cacheTargets.length;
+        } else if (dbTargets.includes(edge)) {
+          edgeDelta = (cur.deltaRps * (1 - cacheHitRatio)) / dbTargets.length;
         } else {
-          edgeRps = cur.rps / Math.max(1, outEdges.length - cacheTargets.length);
+          edgeDelta = cur.deltaRps / Math.max(1, otherPrimaryTargets.length);
         }
-      } else if (outEdges.length === 1) {
-        edgeRps = cur.rps;
+      } else {
+        edgeDelta = cur.deltaRps / effectivePrimary.length;
       }
 
-      const prevEdge = edgeMetrics[edge.id];
-      const nextEdgeRps = Math.round((prevEdge?.rps || 0) + edgeRps);
-      edgeMetrics[edge.id] = {
-        edgeId: edge.id,
-        rps: nextEdgeRps,
-        health: "healthy",
-        active: nextEdgeRps > 0,
-      };
+      if (edgeDelta < 0.5) continue;
 
-      const prevTargetRps = rpsAtNode.get(edge.target) || 0;
-      const nextTargetRps = prevTargetRps + edgeRps;
-      rpsAtNode.set(edge.target, nextTargetRps);
+      edgeRpsAcc.set(edge.id, (edgeRpsAcc.get(edge.id) || 0) + edgeDelta);
+      rpsAtNode.set(edge.target, (rpsAtNode.get(edge.target) || 0) + edgeDelta);
+      maxHopReached.set(
+        edge.target,
+        Math.max(maxHopReached.get(edge.target) || 0, cur.depth + 1)
+      );
+      queue.push({ id: edge.target, deltaRps: edgeDelta, depth: cur.depth + 1 });
+    }
 
-      const prevDepth = visitedDepth.get(edge.target);
-      if (prevDepth === undefined || cur.depth + 1 < prevDepth) {
-        visitedDepth.set(edge.target, cur.depth + 1);
-        queue.push({ id: edge.target, rps: edgeRps, depth: cur.depth + 1 });
-      }
+    // Sidecar edges receive out-of-band telemetry/auth calls without siphoning data-plane RPS
+    for (const edge of effectiveSidecars) {
+      const targetType = String(nodeMap.get(edge.target)?.data?.componentType || "").toLowerCase();
+      const factor = targetType.includes("auth") ? 0.35 : 0.15;
+      const sideDelta = cur.deltaRps * factor;
+      if (sideDelta < 0.5) continue;
+
+      edgeRpsAcc.set(edge.id, (edgeRpsAcc.get(edge.id) || 0) + sideDelta);
+      rpsAtNode.set(edge.target, (rpsAtNode.get(edge.target) || 0) + sideDelta);
+      maxHopReached.set(
+        edge.target,
+        Math.max(maxHopReached.get(edge.target) || 0, cur.depth + 1)
+      );
+      queue.push({ id: edge.target, deltaRps: sideDelta, depth: cur.depth + 1 });
     }
   }
 
@@ -393,17 +555,17 @@ export function runStudioSimulation(
       timestamp: ts,
       level: "WARN",
       source: "graph",
-      message: "Detected cyclic request loop — capped hop propagation at depth 14.",
+      message: "Detected cyclic request loop — capped hop propagation at depth 12.",
     });
   }
 
-  // Evaluate each node's utilization, latency, errors, and cost
   let totalCost = 0;
   let maxUtil = 0;
   let bottleneckNodeId: string | null = null;
   let bottleneckLabel: string | null = null;
   let worstErrorRate = 0;
-  let pathLatencySum = 0;
+  let dataPlaneLatencySum = 0;
+  let dataPlaneActiveCount = 0;
   let activeCount = 0;
   let orphanCount = 0;
 
@@ -435,14 +597,11 @@ export function runStudioSimulation(
     }
 
     activeCount++;
-    // Chaos mode injects severe stress on single-instance caches or primary DBs
     let effectiveCap = baseCapacity;
     let chaosNote: string | undefined;
     const isChaosTarget =
       profile.id === "chaos" &&
-      (compType.toLowerCase().includes("redis") ||
-        compType.toLowerCase().includes("cache") ||
-        (DB_TYPES.has(compType.toLowerCase()) && !cfg.replication));
+      (isCacheComponent(compType) || (isDbComponent(compType) && !isReplicatedConfig(cfg)));
 
     if (isChaosTarget) {
       effectiveCap = baseCapacity * 0.35;
@@ -472,7 +631,11 @@ export function runStudioSimulation(
       bottleneckLabel = label;
     }
     if (errRate > worstErrorRate) worstErrorRate = errRate;
-    pathLatencySum += latency;
+
+    if (!isSidecarComponent(compType)) {
+      dataPlaneLatencySum += latency;
+      dataPlaneActiveCount++;
+    }
 
     nodeMetrics[n.id] = {
       nodeId: n.id,
@@ -501,9 +664,9 @@ export function runStudioSimulation(
         id: `fix-${n.id}`,
         nodeId: n.id,
         title: `Scale or offload ${label}`,
-        detail: DB_TYPES.has(compType.toLowerCase())
-          ? "Add a Redis cache tier in front or increase Read Replicas / enable Sharding in Inspector."
-          : "Increase replicas or add a load balancer / async queue buffer to absorb traffic.",
+        detail: isDbComponent(compType)
+          ? "Add a Redis cache tier in front, increase Read Replicas, or select a Sharding strategy in Inspector."
+          : "Increase replicas or place a load balancer / async queue buffer in front.",
         severity: "error",
       });
     } else if (health === "degraded") {
@@ -519,21 +682,21 @@ export function runStudioSimulation(
         id: `warn-fix-${n.id}`,
         nodeId: n.id,
         title: `Headroom tightening on ${label}`,
-        detail: "Consider adding +1 replica or enabling multi-AZ failover before peak load.",
+        detail: "Consider adding +1 replica or enabling multi-AZ failover before peak traffic.",
         severity: "warning",
       });
     }
   }
 
-  // Update edge health based on target node health
   for (const e of edges) {
-    const em = edgeMetrics[e.id];
+    const rps = Math.round(edgeRpsAcc.get(e.id) || 0);
     const targetMetric = nodeMetrics[e.target];
-    if (em && targetMetric) {
-      em.health = targetMetric.health;
-    } else if (!em) {
-      edgeMetrics[e.id] = { edgeId: e.id, rps: 0, health: "idle", active: false };
-    }
+    edgeMetrics[e.id] = {
+      edgeId: e.id,
+      rps,
+      health: rps > 0 && targetMetric ? targetMetric.health : "idle",
+      active: rps > 0,
+    };
   }
 
   if (orphanCount > 0) {
@@ -546,11 +709,15 @@ export function runStudioSimulation(
     });
   }
 
-  // Compute realistic end-to-end latency (scaled by average depth so parallel branches don't double-count)
-  const maxDepth = Math.max(1, ...Array.from(visitedDepth.values()));
-  const avgNodeLatency = activeCount > 0 ? pathLatencySum / activeCount : 0;
-  const endToEndLatencyMs = Math.round(avgNodeLatency * Math.min(maxDepth + 1, activeCount));
-  const effectiveThroughputRps = Math.round(profile.targetRps * (1 - worstErrorRate / 100));
+  const maxDepth = Math.max(1, ...Array.from(maxHopReached.values()));
+  const avgNodeLatency =
+    dataPlaneActiveCount > 0 ? dataPlaneLatencySum / dataPlaneActiveCount : 0;
+  const endToEndLatencyMs = Math.round(
+    avgNodeLatency * Math.min(maxDepth + 1, Math.max(1, dataPlaneActiveCount))
+  );
+  const effectiveThroughputRps = Math.round(
+    profile.targetRps * (1 - worstErrorRate / 100)
+  );
   const availabilityPct = Number(Math.max(50, 100 - worstErrorRate).toFixed(2));
 
   const status: StudioRunResult["status"] =
@@ -596,7 +763,9 @@ function runLldExecution(
   profile: LoadProfile,
   ts: string
 ): StudioRunResult {
-  const umlNodes = nodes.filter((n) => n.type !== "annotation" && n.type !== "group");
+  const umlNodes = nodes.filter(
+    (n) => n.type !== "annotation" && n.type !== "group"
+  );
   const nodeMetrics: Record<string, NodeSimMetric> = {};
   const edgeMetrics: Record<string, EdgeSimMetric> = {};
   const logs: RunTraceLog[] = [];
@@ -623,8 +792,11 @@ function runLldExecution(
   for (const n of umlNodes) {
     const d = (n.data || {}) as Record<string, unknown>;
     const label = String(d.label || n.id);
+    const compType = String(d.componentType || "uml-class").toLowerCase();
     const cfg = (d.config || {}) as Record<string, unknown>;
-    const stereotype = String(cfg.stereotype || "class");
+    const stereotype = String(
+      cfg.stereotype || (compType.includes("interface") ? "interface" : "class")
+    ).toLowerCase();
     const fields = Array.isArray(cfg.fields) ? cfg.fields : [];
     const methods = Array.isArray(cfg.methods) ? cfg.methods : [];
 
@@ -667,6 +839,7 @@ function runLldExecution(
     }
 
     if (stereotype === "interface") {
+      // Must have at least one incoming or outgoing class relationship
       const hasImpl = edges.some((e) => e.target === n.id || e.source === n.id);
       if (!hasImpl) {
         health = "critical";
@@ -713,7 +886,7 @@ function runLldExecution(
     timestamp: ts,
     level: status === "HEALTHY" ? "PASS" : status === "DEGRADED" ? "WARN" : "ERROR",
     source: "uml-verifier",
-    message: `LLD verification complete (${status}) — ${umlNodes.length} classes checked, ${criticals} contract errors, ${issues} SOLID warnings.`,
+    message: `LLD verification complete (${status}) — ${umlNodes.length} entities checked, ${criticals} contract errors, ${issues} SOLID warnings.`,
   });
 
   return {
@@ -724,7 +897,8 @@ function runLldExecution(
     totalIncomingRps: umlNodes.length,
     effectiveThroughputRps: umlNodes.length - criticals,
     endToEndLatencyMs: 0,
-    errorRatePct: criticals > 0 ? Math.round((criticals / Math.max(1, umlNodes.length)) * 100) : 0,
+    errorRatePct:
+      criticals > 0 ? Math.round((criticals / Math.max(1, umlNodes.length)) * 100) : 0,
     availabilityPct: 100,
     estimatedMonthlyCost: 0,
     activeNodes: umlNodes.length,

@@ -48,3 +48,59 @@ func TestValidateArchitecture_HealthyDesign(t *testing.T) {
 		t.Fatalf("expected healthy score >= 90, got %d (findings: %+v)", report.Score, report.Findings)
 	}
 }
+
+func TestValidateArchitecture_ReadReplicasAndShardingSatisfyDBRedundancy(t *testing.T) {
+	nodes := []CanvasNode{
+		{ID: "gw", Type: "systemNode", Data: map[string]interface{}{"componentType": "api-gateway", "label": "Gateway"}},
+		{ID: "app", Type: "systemNode", Data: map[string]interface{}{"componentType": "app-server", "label": "App", "config": map[string]interface{}{"replicas": 2}}},
+		{ID: "db", Type: "systemNode", Data: map[string]interface{}{"componentType": "postgresql", "label": "Postgres", "config": map[string]interface{}{"replication": false, "readReplicas": 2, "sharding": "None"}}},
+	}
+	edges := []CanvasEdge{
+		{ID: "e1", Source: "gw", Target: "app"},
+		{ID: "e2", Source: "app", Target: "db"},
+	}
+	report := ValidateArchitecture(nodes, edges, "HLD")
+	for _, f := range report.Findings {
+		if f.ID == "spof-db" {
+			t.Fatalf("did not expect spof-db when readReplicas=2, got finding: %+v", f)
+		}
+	}
+}
+
+func TestValidateLLDArchitecture_IgnoresGroupsAndHonorsStereotype(t *testing.T) {
+	nodes := []CanvasNode{
+		{ID: "grp", Type: "group", Data: map[string]interface{}{"label": "Payment Bounded Context"}},
+		{ID: "note", Type: "annotation", Data: map[string]interface{}{"label": "Note"}},
+		{ID: "iface", Type: "umlNode", Data: map[string]interface{}{"componentType": "uml-class", "label": "PaymentStrategy", "config": map[string]interface{}{"stereotype": "interface"}}},
+		{ID: "implA", Type: "umlNode", Data: map[string]interface{}{"componentType": "uml-class", "label": "StripeStrategy"}},
+		{ID: "implB", Type: "umlNode", Data: map[string]interface{}{"componentType": "uml-class", "label": "AdyenStrategy"}},
+	}
+	edges := []CanvasEdge{
+		{ID: "e1", Source: "implA", Target: "iface", Label: "Implements"},
+		{ID: "e2", Source: "implB", Target: "iface", Label: "Implements"},
+	}
+	report := ValidateArchitecture(nodes, edges, "LLD")
+	if report.Score != 100 {
+		t.Fatalf("expected LLD score 100 with group+annotation ignored and stereotype=interface recognized, got %d (findings: %+v)", report.Score, report.Findings)
+	}
+}
+
+func TestComponentLibrary_SchemaIntegrity(t *testing.T) {
+	lib := GetComponentLibrary()
+	if len(lib) < 30 {
+		t.Fatalf("expected at least 30 components in library, got %d", len(lib))
+	}
+	seen := make(map[string]bool)
+	for _, c := range lib {
+		if c.ID == "" || c.Name == "" || c.Category == "" {
+			t.Fatalf("component has empty required metadata: %+v", c)
+		}
+		if c.Kind != "HLD" && c.Kind != "LLD" {
+			t.Fatalf("component %s has unexpected kind %s", c.ID, c.Kind)
+		}
+		if seen[c.ID] {
+			t.Fatalf("duplicate component ID %s", c.ID)
+		}
+		seen[c.ID] = true
+	}
+}

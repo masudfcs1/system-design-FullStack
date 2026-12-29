@@ -25,7 +25,9 @@ interface RunConsoleProps {
   result: StudioRunResult | null;
   isRunning: boolean;
   loadProfile: LoadProfileId;
+  customRps?: number;
   onChangeProfile: (p: LoadProfileId) => void;
+  onChangeCustomRps: (rps: number | undefined) => void;
   onRun: () => void;
   onStop: () => void;
   onFocusNode: (nodeId: string) => void;
@@ -36,7 +38,9 @@ export function RunConsole({
   result,
   isRunning,
   loadProfile,
+  customRps,
   onChangeProfile,
+  onChangeCustomRps,
   onRun,
   onStop,
   onFocusNode,
@@ -112,7 +116,7 @@ export function RunConsole({
 
           {/* Summary KPI Pills */}
           {isHld && (
-            <div className="hidden lg:flex items-center gap-3 pl-2 border-l border-zinc-200 dark:border-zinc-800 font-mono text-[11px] tabular-nums">
+            <div className="hidden xl:flex items-center gap-3 pl-2 border-l border-zinc-200 dark:border-zinc-800 font-mono text-[11px] tabular-nums">
               <span className="text-zinc-600 dark:text-zinc-400">
                 Throughput:{" "}
                 <strong className="text-zinc-950 dark:text-zinc-100">
@@ -155,18 +159,50 @@ export function RunConsole({
 
         <div className="flex items-center gap-1.5">
           {isHld && (
-            <select
-              value={loadProfile}
-              onChange={(e) => onChangeProfile(e.target.value as LoadProfileId)}
-              className="h-7 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none cursor-pointer"
-              title="Simulation load profile"
-            >
-              {LOAD_PROFILES.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
+            <>
+              <select
+                value={loadProfile}
+                onChange={(e) => {
+                  onChangeCustomRps(undefined);
+                  onChangeProfile(e.target.value as LoadProfileId);
+                }}
+                className="h-7 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none cursor-pointer"
+                title="Simulation load profile"
+              >
+                {LOAD_PROFILES.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+
+              <div className="hidden sm:flex items-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 h-7">
+                <input
+                  type="number"
+                  min={10}
+                  max={1000000}
+                  step={500}
+                  value={customRps ?? ""}
+                  onChange={(e) => {
+                    const val = e.target.value.trim();
+                    onChangeCustomRps(val ? Math.max(1, Number(val)) : undefined);
+                  }}
+                  placeholder="Custom RPS"
+                  title="Override target RPS (or apply from Sizing tab)"
+                  className="w-22 bg-transparent font-mono text-[11px] text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none"
+                />
+                {customRps && (
+                  <button
+                    type="button"
+                    onClick={() => onChangeCustomRps(undefined)}
+                    title="Reset custom RPS"
+                    className="text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 ml-1 cursor-pointer"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            </>
           )}
 
           {isRunning ? (
@@ -372,7 +408,7 @@ export function RunConsole({
               {result.recommendations.length === 0 ? (
                 <div className="col-span-2 flex items-center gap-2 rounded-lg border border-emerald-200 dark:border-emerald-500/25 bg-emerald-50/70 dark:bg-emerald-500/10 p-3 text-xs text-emerald-800 dark:text-emerald-300">
                   <Activity className="h-4 w-4 shrink-0" />
-                  No saturation bottlenecks detected at {result.profile.label}. Try Spike (45k RPS) or Chaos Fault to stress-test failover!
+                  No saturation bottlenecks detected at {result.profile.label}. Try Spike (45k RPS), Chaos Fault, or calculate Peak RPS in the Sizing tab!
                 </div>
               ) : (
                 result.recommendations.map((rec) => (

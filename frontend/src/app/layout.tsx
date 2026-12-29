@@ -17,6 +17,10 @@ export const metadata: Metadata = {
   title: "SystemForge — System Design Engineering & Incident Simulation Academy",
   description:
     "Design Systems. Understand Failures. Engineer at Scale. Interactive HLD/LLD Studio, Real-World Incident Simulation Lab, Courses, and AI Interview Coach.",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/apple-icon", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 const themeInitScript = `
