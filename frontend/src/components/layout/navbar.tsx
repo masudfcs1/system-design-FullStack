@@ -69,24 +69,24 @@ export function Navbar() {
     user?.role === "INSTRUCTOR" || isAdmin;
 
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-800/80 bg-[#070b14]/85 backdrop-blur-xl">
+    <header className="sticky top-0 z-50 border-b border-white/[0.07] bg-[#050811]/80 backdrop-blur-xl supports-[backdrop-filter]:bg-[#050811]/70">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-6">
           <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-blue-600 to-cyan-500 text-white shadow-md shadow-indigo-950/60">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-blue-600 to-cyan-500 text-white shadow-lg shadow-indigo-950/60 ring-1 ring-white/15 group-hover:scale-[1.03] transition-transform">
               <Cpu className="h-5 w-5" />
             </div>
             <div className="leading-tight">
-              <span className="text-base font-bold tracking-tight text-white">
+              <span className="text-[15px] font-bold tracking-tight text-white">
                 SystemForge
               </span>
-              <span className="block text-[10px] font-medium uppercase tracking-widest text-indigo-400">
+              <span className="block text-[9.5px] font-semibold uppercase tracking-[0.18em] text-indigo-400">
                 Engineering Academy
               </span>
             </div>
           </Link>
 
-          <nav className="hidden lg:flex items-center gap-1">
+          <nav className="hidden lg:flex items-center gap-0.5">
             {NAV_LINKS.map((link) => {
               const active =
                 pathname === link.href ||
@@ -96,10 +96,10 @@ export function Navbar() {
                   key={link.href}
                   href={link.href}
                   className={cn(
-                    "px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors",
+                    "px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all",
                     active
-                      ? "bg-indigo-500/15 text-indigo-300 border border-indigo-500/25"
-                      : "text-slate-400 hover:text-slate-100 hover:bg-slate-800/60"
+                      ? "bg-indigo-500/15 text-indigo-200 border border-indigo-500/30 shadow-sm"
+                      : "text-slate-400 hover:text-white hover:bg-white/[0.05] border border-transparent"
                   )}
                 >
                   {link.label}
