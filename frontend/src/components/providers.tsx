@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useAuthStore } from "@/store/auth";
+import { useThemeStore } from "@/store/theme";
 import { useToastStore } from "@/store/toast";
 import { CheckCircle2, AlertTriangle, Info, X, XCircle } from "lucide-react";
 
@@ -21,8 +22,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   const fetchMe = useAuthStore((s) => s.fetchMe);
   const initialized = useAuthStore((s) => s.initialized);
+  const initTheme = useThemeStore((s) => s.initTheme);
   const toasts = useToastStore((s) => s.toasts);
   const dismiss = useToastStore((s) => s.dismiss);
+
+  useEffect(() => {
+    initTheme();
+  }, [initTheme]);
 
   useEffect(() => {
     if (!initialized) {

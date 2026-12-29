@@ -8,25 +8,17 @@ import {
   ArrowRight,
   ArrowUpRight,
   BookOpen,
-  CheckCircle2,
   Clock,
-  Cpu,
   Gauge,
-  GraduationCap,
-  Layers,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
-  Terminal,
   Trophy,
-  Zap,
 } from "lucide-react";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { HeroArchitecturePreview } from "@/components/landing/hero-canvas";
 import { PlatformShowcase } from "@/components/landing/platform-showcase";
 import { FaqAccordion } from "@/components/landing/faq-accordion";
-import { Badge, Button, DifficultyBadge, Skeleton } from "@/components/ui/primitives";
 import { apiFetch } from "@/lib/api";
 
 interface PlatformStats {
@@ -60,28 +52,24 @@ interface CourseSummary {
   instructorName: string;
 }
 
-const ENGINEERING_TOPICS = [
+const DOMAIN_DISCIPLINES = [
   "Consistent Hashing",
-  "Multi-Region Active-Active",
-  "Cache Stampede Mitigation",
+  "Multi-Region Failover",
+  "Cache Stampede Defense",
   "CQRS & Event Sourcing",
   "Distributed Rate Limiting",
-  "Kafka Partitioning & Lag",
+  "Kafka Partitioning",
   "Database Sharding",
-  "Circuit Breakers & Bulkheads",
-  "Write-Ahead Logging",
-  "Zero-Downtime Migrations",
-  "Raft Consensus",
-  "OpenTelemetry & Tracing",
+  "Circuit Breakers",
 ];
 
 const LIFECYCLE_STEPS = [
-  { num: "01", title: "Learn", desc: "Master distributed systems primitives & failure modes" },
-  { num: "02", title: "Architect", desc: "Compose production topologies on the visual canvas" },
-  { num: "03", title: "Validate", desc: "Run deterministic SPOF, scaling & security rules" },
-  { num: "04", title: "Simulate", desc: "Inject traffic spikes, cache storms & DB locks" },
-  { num: "05", title: "Debug", desc: "Inspect live telemetry & ship verified remediations" },
-  { num: "06", title: "Interview", desc: "Benchmark against 9-axis Staff Engineer rubrics" },
+  { num: "01", title: "Learn", desc: "Study distributed primitives, consensus, and failure modes." },
+  { num: "02", title: "Architect", desc: "Wire real cloud components on an interactive canvas." },
+  { num: "03", title: "Validate", desc: "Catch SPOFs, hot keys, and missing cache tiers automatically." },
+  { num: "04", title: "Simulate", desc: "Inject traffic surges, cache storms, and pool saturation." },
+  { num: "05", title: "Debug", desc: "Read live telemetry and apply verified remediations." },
+  { num: "06", title: "Interview", desc: "Get graded against a 9-axis Staff Engineer rubric." },
 ];
 
 const FALLBACK_PROBLEMS: ProblemSummary[] = [
@@ -92,7 +80,8 @@ const FALLBACK_PROBLEMS: ProblemSummary[] = [
     kind: "HLD",
     difficulty: "EASY",
     category: "Core Systems",
-    summary: "Architect a high-read, low-latency link redirection service handling 100M+ daily redirects with custom aliases and analytics.",
+    summary:
+      "Architect a high-read, low-latency link redirection service handling 100M+ daily redirects with custom aliases and click analytics.",
     xpReward: 150,
   },
   {
@@ -102,7 +91,8 @@ const FALLBACK_PROBLEMS: ProblemSummary[] = [
     kind: "HLD",
     difficulty: "MEDIUM",
     category: "Edge & Reliability",
-    summary: "Build an edge-enforced sliding window and token bucket limiter across multi-region API gateways with sub-5ms overhead.",
+    summary:
+      "Build an edge-enforced sliding window and token bucket limiter across multi-region API gateways with sub-5ms overhead.",
     xpReward: 250,
   },
   {
@@ -111,8 +101,9 @@ const FALLBACK_PROBLEMS: ProblemSummary[] = [
     title: "Design an Idempotent Payment Gateway",
     kind: "HLD",
     difficulty: "HARD",
-    category: "FinTech & Consistency",
-    summary: "Guarantee exactly-once settlement, double-entry ledger integrity, and resilient PSP failover under partial network partitions.",
+    category: "FinTech",
+    summary:
+      "Guarantee exactly-once settlement, double-entry ledger integrity, and resilient PSP failover under partial network partitions.",
     xpReward: 400,
   },
   {
@@ -121,8 +112,9 @@ const FALLBACK_PROBLEMS: ProblemSummary[] = [
     title: "Design a Real-Time Social Feed",
     kind: "HLD",
     difficulty: "MEDIUM",
-    category: "Social & Fan-Out",
-    summary: "Balance fan-out-on-write and fan-out-on-read hybrid pipelines for millions of users and high-follower celebrity accounts.",
+    category: "Social Systems",
+    summary:
+      "Balance fan-out-on-write and fan-out-on-read hybrid pipelines for millions of users and high-follower celebrity accounts.",
     xpReward: 300,
   },
   {
@@ -131,8 +123,9 @@ const FALLBACK_PROBLEMS: ProblemSummary[] = [
     title: "Design a Geo-Spatial Ride Dispatch Engine",
     kind: "HLD",
     difficulty: "HARD",
-    category: "Real-Time & Geo",
-    summary: "Index live driver locations with H3/QuadTrees, match riders with sub-second ETA accuracy, and handle surge pricing bursts.",
+    category: "Real-Time Geo",
+    summary:
+      "Index live driver locations with H3/QuadTrees, match riders with sub-second ETA accuracy, and handle surge pricing bursts.",
     xpReward: 420,
   },
   {
@@ -142,7 +135,8 @@ const FALLBACK_PROBLEMS: ProblemSummary[] = [
     kind: "HLD",
     difficulty: "MEDIUM",
     category: "Event-Driven",
-    summary: "Orchestrate prioritized push, SMS, and email delivery with dead-letter queues, user preference throttling, and delivery tracking.",
+    summary:
+      "Orchestrate prioritized push, SMS, and email delivery with dead-letter queues, user preference throttling, and delivery tracking.",
     xpReward: 260,
   },
 ];
@@ -163,7 +157,7 @@ const FALLBACK_COURSES: CourseSummary[] = [
     id: "course-2",
     slug: "production-incident-engineering",
     title: "Production Incident Engineering",
-    subtitle: "Diagnose cascading failures, connection storms, and queue backpressure under pressure.",
+    subtitle: "Diagnose cascading failures, connection storms, and queue backpressure.",
     category: "Reliability",
     difficulty: "HARD",
     estimatedHours: 6,
@@ -185,7 +179,7 @@ const FALLBACK_COURSES: CourseSummary[] = [
     id: "course-4",
     slug: "staff-system-design-interviews",
     title: "Staff System Design Interviews",
-    subtitle: "Capacity estimation, trade-off framing, and deep-dive communication frameworks.",
+    subtitle: "Capacity estimation, trade-off framing, and deep-dive communication.",
     category: "Interviews",
     difficulty: "HARD",
     estimatedHours: 5,
@@ -199,27 +193,47 @@ const TESTIMONIALS = [
     initials: "ML",
     author: "Marcus Lin",
     role: "Demo Senior Backend Engineer",
-    outcome: "Cleared L6 System Design",
+    outcome: "Cleared L6 Loop",
     quote:
-      "Practicing the Cache Eviction Storm and Kafka Consumer Lag labs made discussing failure modes and trade-offs in my Staff interview feel second nature.",
+      "Working through the Cache Eviction Storm and Kafka Lag drills made discussing failure modes and trade-offs in my Staff loop completely natural.",
   },
   {
     initials: "PN",
     author: "Priya Nair",
     role: "Demo Platform Architect",
-    outcome: "Zero-SPOF Topologies",
+    outcome: "Zero-SPOF Reviews",
     quote:
-      "Having deterministic SPOF warnings and bottleneck analysis directly on the canvas exposed blind spots I didn't realize I had in multi-region designs.",
+      "Deterministic SPOF checks right on the canvas caught subtle single-region bottlenecks I used to overlook when sketching on whiteboards.",
   },
   {
     initials: "DK",
     author: "David Kim",
     role: "Demo Staff SRE",
-    outcome: "40% Faster Incident Triage",
+    outcome: "Faster Triage",
     quote:
-      "The Incident Simulation Lab bridges the gap between textbook architecture diagrams and the messy reality of saturated DB pools and p95 latency spikes.",
+      "The Incident Simulation Lab bridges the gap between neat architecture diagrams and the messy reality of saturated DB pools and p95 spikes.",
   },
 ];
+
+function DifficultyTag({ difficulty }: { difficulty: string }) {
+  const d = difficulty?.toUpperCase() || "MEDIUM";
+  const styles: Record<string, string> = {
+    EASY: "text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-500/10 dark:border-emerald-500/25",
+    MEDIUM: "text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-400 dark:bg-amber-500/10 dark:border-amber-500/25",
+    HARD: "text-rose-700 bg-rose-50 border-rose-200 dark:text-rose-400 dark:bg-rose-500/10 dark:border-rose-500/25",
+    EXPERT: "text-blue-700 bg-blue-50 border-blue-200 dark:text-blue-400 dark:bg-blue-500/10 dark:border-blue-500/25",
+  };
+  return (
+    <span
+      className={`inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wide ${
+        styles[d] ||
+        "text-zinc-700 bg-zinc-100 border-zinc-200 dark:text-zinc-300 dark:bg-zinc-800 dark:border-zinc-700"
+      }`}
+    >
+      {d}
+    </span>
+  );
+}
 
 export default function LandingPage() {
   const [difficultyFilter, setDifficultyFilter] = useState<string>("ALL");
@@ -257,126 +271,96 @@ export default function LandingPage() {
   }, [courses]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#050811] text-slate-100 selection:bg-indigo-500/30 selection:text-indigo-200">
+    <div className="min-h-screen flex flex-col bg-[#fafafa] text-zinc-950 dark:bg-[#09090b] dark:text-zinc-50 selection:bg-blue-600/15 selection:text-blue-700 dark:selection:bg-blue-500/25 dark:selection:text-blue-200">
       <Navbar />
 
       <main className="flex-1">
-        {/* ================= HERO SECTION ================= */}
-        <section className="relative overflow-hidden border-b border-white/[0.07] pt-14 pb-20 lg:pt-20 lg:pb-28">
-          {/* Layered atmospheric background */}
-          <div className="pointer-events-none absolute inset-0 bg-grid-engineering opacity-40" />
-          <div className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 h-[540px] w-[1080px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(99,102,241,0.18),rgba(56,189,248,0.06)_45%,transparent_72%)] blur-2xl" />
-          <div className="pointer-events-none absolute bottom-0 inset-x-0 h-28 bg-gradient-to-t from-[#050811] to-transparent" />
+        {/* ================= HERO ================= */}
+        <section className="relative border-b border-zinc-200 dark:border-zinc-800/80 bg-white dark:bg-[#09090b] overflow-hidden">
+          <div className="pointer-events-none absolute inset-0 bg-architectural-grid [mask-image:linear-gradient(to_bottom,black_35%,transparent_100%)]" />
 
-          <div className="relative mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="relative mx-auto max-w-7xl px-4 sm:px-6 pt-14 pb-16 lg:pt-20 lg:pb-24">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
-              {/* Left Narrative Column */}
+              {/* Left Editorial Copy */}
               <motion.div
-                initial={{ opacity: 0, y: 16 }}
+                initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, ease: "easeOut" }}
+                transition={{ duration: 0.4, ease: "easeOut" }}
                 className="lg:col-span-6 space-y-7"
               >
-                <div className="inline-flex items-center gap-2.5 rounded-full border border-indigo-500/25 bg-indigo-500/[0.08] px-3.5 py-1.5 backdrop-blur-md">
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
-                  </span>
-                  <span className="text-xs font-medium tracking-wide text-indigo-200">
-                    HLD Studio • LLD UML • Live Incident Lab
-                  </span>
+                <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/90 px-3 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
+                  HLD Studio · LLD UML · Incident Simulation Lab
                 </div>
 
                 <div className="space-y-4">
-                  <h1 className="text-4xl sm:text-5xl lg:text-[3.45rem] font-bold tracking-[-0.03em] text-white leading-[1.07]">
-                    Design Systems.{" "}
-                    <span className="block bg-gradient-to-r from-indigo-400 via-sky-300 to-cyan-300 bg-clip-text text-transparent">
-                      Understand Failures.
-                    </span>{" "}
-                    Engineer at Scale.
+                  <h1 className="text-4xl sm:text-5xl lg:text-[3.35rem] font-semibold tracking-[-0.035em] text-zinc-950 dark:text-white leading-[1.06]">
+                    Design systems.
+                    <span className="block text-zinc-400 dark:text-zinc-500">
+                      Debug real failures.
+                    </span>
+                    Engineer at scale.
                   </h1>
 
-                  <p className="text-base sm:text-[17px] text-slate-400 leading-relaxed max-w-xl">
-                    An interactive engineering academy where developers architect
-                    distributed systems on a live canvas, diagnose simulated
+                  <p className="text-[15px] sm:text-base text-zinc-600 dark:text-zinc-400 leading-relaxed max-w-lg">
+                    A hands-on engineering academy where developers architect
+                    distributed systems on a live canvas, triage simulated
                     production outages, and prepare for Staff-level interviews.
                   </p>
                 </div>
 
-                {/* Primary & Secondary Actions */}
+                {/* High-Contrast Primary & Secondary Actions */}
                 <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <Link href="/studio">
-                    <Button
-                      size="lg"
-                      className="h-12 px-6 bg-gradient-to-r from-indigo-600 via-indigo-500 to-blue-600 hover:from-indigo-500 hover:to-blue-500 border-indigo-400/40 shadow-[0_10px_30px_-8px_rgba(99,102,241,0.65)] text-sm font-semibold"
-                    >
-                      Launch HLD Studio
-                      <ArrowRight className="h-4 w-4" />
-                    </Button>
+                  <Link
+                    href="/studio"
+                    className="inline-flex h-11 items-center gap-2 rounded-lg bg-zinc-950 px-5 text-sm font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200 transition-colors shadow-xs"
+                  >
+                    Launch HLD Studio
+                    <ArrowRight className="h-4 w-4" />
                   </Link>
-                  <Link href="/incidents">
-                    <Button
-                      variant="secondary"
-                      size="lg"
-                      className="h-12 px-5 bg-white/[0.05] hover:bg-white/[0.09] border-white/[0.12] text-slate-100"
-                    >
-                      <ShieldAlert className="h-4 w-4 text-rose-400" />
-                      Try Incident Lab
-                    </Button>
+                  <Link
+                    href="/incidents"
+                    className="inline-flex h-11 items-center gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/80 px-4 text-sm font-medium text-zinc-900 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+                  >
+                    <ShieldAlert className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+                    Try Incident Lab
                   </Link>
                   <Link
                     href="/problems"
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-400 hover:text-white transition-colors"
+                    className="inline-flex h-11 items-center gap-1 px-2 text-sm font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white transition-colors"
                   >
-                    Explore Challenges
+                    Browse problems
                     <ArrowUpRight className="h-4 w-4" />
                   </Link>
                 </div>
 
-                {/* Live Platform Metrics Strip */}
-                <div className="pt-6 border-t border-white/[0.08]">
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-5">
+                {/* Crisp Hairline Metric Strip */}
+                <div className="pt-6 border-t border-zinc-200 dark:border-zinc-800/80">
+                  <dl className="grid grid-cols-2 sm:grid-cols-4 gap-6">
                     {[
-                      {
-                        value: stats?.hldProblems ?? 15,
-                        suffix: "+",
-                        label: "HLD Challenges",
-                      },
-                      {
-                        value: stats?.lldProblems ?? 12,
-                        suffix: "+",
-                        label: "LLD UML Labs",
-                      },
-                      {
-                        value: stats?.incidentScenarios ?? 15,
-                        suffix: "+",
-                        label: "Live Incidents",
-                      },
-                      {
-                        value: stats?.courses ?? 8,
-                        suffix: "",
-                        label: "Deep Courses",
-                      },
-                    ].map((metric) => (
-                      <div key={metric.label} className="space-y-0.5">
-                        <div className="text-2xl sm:text-[26px] font-bold tracking-tight text-white font-mono tabular-nums">
-                          {metric.value}
-                          <span className="text-indigo-400">{metric.suffix}</span>
-                        </div>
-                        <div className="text-xs font-medium text-slate-400">
-                          {metric.label}
-                        </div>
+                      { value: stats?.hldProblems ?? 15, label: "HLD Challenges" },
+                      { value: stats?.lldProblems ?? 12, label: "LLD UML Labs" },
+                      { value: stats?.incidentScenarios ?? 15, label: "Incident Drills" },
+                      { value: stats?.courses ?? 8, label: "Deep Courses" },
+                    ].map((stat) => (
+                      <div key={stat.label}>
+                        <dt className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                          {stat.label}
+                        </dt>
+                        <dd className="mt-1 font-mono text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50 tabular-nums">
+                          {stat.value}
+                        </dd>
                       </div>
                     ))}
-                  </div>
+                  </dl>
                 </div>
               </motion.div>
 
-              {/* Right Interactive Simulator Column */}
+              {/* Right Interactive Topology Canvas */}
               <motion.div
-                initial={{ opacity: 0, y: 20 }}
+                initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.55, delay: 0.1, ease: "easeOut" }}
+                transition={{ duration: 0.45, delay: 0.08, ease: "easeOut" }}
                 className="lg:col-span-6"
               >
                 <HeroArchitecturePreview />
@@ -385,39 +369,39 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ================= TECHNICAL CAPABILITIES MARQUEE ================= */}
-        <section className="relative border-b border-white/[0.06] bg-[#070b16] py-5 overflow-hidden">
-          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-24 bg-gradient-to-r from-[#070b16] to-transparent" />
-          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-24 bg-gradient-to-l from-[#070b16] to-transparent" />
-
-          <div className="flex w-max animate-marquee items-center gap-3">
-            {[...ENGINEERING_TOPICS, ...ENGINEERING_TOPICS].map((topic, idx) => (
-              <div
-                key={`${topic}-${idx}`}
-                className="inline-flex items-center gap-2 rounded-full border border-white/[0.07] bg-white/[0.025] px-4 py-1.5 text-xs font-medium text-slate-300"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-indigo-400/80" />
-                {topic}
+        {/* ================= DISCIPLINE INDEX STRIP ================= */}
+        <section className="border-b border-zinc-200 dark:border-zinc-800/80 bg-[#fafafa] dark:bg-[#0c0c0f]">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500">
+                Core Domains
+              </span>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                {DOMAIN_DISCIPLINES.map((topic) => (
+                  <span key={topic} className="whitespace-nowrap">
+                    {topic}
+                  </span>
+                ))}
               </div>
-            ))}
+            </div>
           </div>
         </section>
 
-        {/* ================= INTERACTIVE PLATFORM WORKBENCH ================= */}
-        <section className="relative py-20 lg:py-24 border-b border-white/[0.07]">
+        {/* ================= 01 / PLATFORM WORKBENCH ================= */}
+        <section className="py-20 lg:py-24 border-b border-zinc-200 dark:border-zinc-800/80 bg-[#fafafa] dark:bg-[#09090b]">
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
-            <div className="max-w-2xl mb-12">
-              <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-indigo-400 mb-3">
-                <Layers className="h-3.5 w-3.5" />
-                Unified Engineering Workbench
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+              <div className="max-w-xl">
+                <div className="font-mono text-xs uppercase tracking-[0.12em] text-blue-600 dark:text-blue-400 font-medium mb-2.5">
+                  01 / Engineering Workbench
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-zinc-950 dark:text-white">
+                  Four specialized studios in one workspace.
+                </h2>
               </div>
-              <h2 className="text-3xl sm:text-4xl font-bold tracking-[-0.025em] text-white">
-                Four specialized studios. One cohesive architecture workflow.
-              </h2>
-              <p className="mt-3 text-sm sm:text-base text-slate-400 leading-relaxed">
-                Move seamlessly from high-level architecture design to production
-                outage triage, object-oriented UML modeling, and Staff-level mock
-                interviews.
+              <p className="text-sm text-zinc-600 dark:text-zinc-400 max-w-md">
+                Move directly from architecture diagramming to live outage triage,
+                UML class modeling, and Staff-level mock interviews.
               </p>
             </div>
 
@@ -425,120 +409,110 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ================= ENGINEERING LIFECYCLE & BENTO ================= */}
-        <section className="relative py-20 lg:py-24 border-b border-white/[0.07] bg-[#070b16]">
+        {/* ================= 02 / SYSTEM ENGINEERING LOOP ================= */}
+        <section className="py-20 lg:py-24 border-b border-zinc-200 dark:border-zinc-800/80 bg-white dark:bg-[#0c0c0f]">
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
-              <div className="max-w-2xl">
-                <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-cyan-400 mb-3">
-                  <Cpu className="h-3.5 w-3.5" />
-                  The Engineering Feedback Loop
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+              <div className="max-w-xl">
+                <div className="font-mono text-xs uppercase tracking-[0.12em] text-blue-600 dark:text-blue-400 font-medium mb-2.5">
+                  02 / Methodology
                 </div>
-                <h2 className="text-3xl sm:text-4xl font-bold tracking-[-0.025em] text-white">
-                  Built for deliberate systems practice
+                <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-zinc-950 dark:text-white">
+                  Built for deliberate systems practice.
                 </h2>
               </div>
-              <p className="text-xs font-mono uppercase tracking-wider text-slate-500">
-                LEARN → ARCHITECT → VALIDATE → SIMULATE → DEBUG → INTERVIEW
-              </p>
+              <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                Learn → Architect → Validate → Simulate → Debug → Interview
+              </span>
             </div>
 
-            {/* 6-Step Horizontal Progression */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 mb-8">
+            {/* Precision 1px Hairline Grid for 6 Steps */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-zinc-200 dark:divide-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-[#fafafa] dark:bg-[#111114] overflow-hidden mb-8">
               {LIFECYCLE_STEPS.map((item) => (
                 <div
                   key={item.num}
-                  className="group relative rounded-2xl border border-white/[0.07] bg-[#0b1121]/90 p-4 hover:border-indigo-500/35 transition-colors"
+                  className="p-5 hover:bg-white dark:hover:bg-zinc-900/70 transition-colors"
                 >
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="font-mono text-xs font-bold text-indigo-400">
-                      {item.num}
-                    </span>
-                    <span className="h-1.5 w-1.5 rounded-full bg-slate-700 group-hover:bg-indigo-400 transition-colors" />
+                  <div className="font-mono text-[11px] font-semibold text-zinc-400 dark:text-zinc-500 mb-3">
+                    {item.num}
                   </div>
-                  <h3 className="text-sm font-semibold text-white">{item.title}</h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+                  <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">
+                    {item.title}
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
                     {item.desc}
                   </p>
                 </div>
               ))}
             </div>
 
-            {/* 3-Column Bento Highlights */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div className="rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0d1528] to-[#090e1c] p-6">
-                <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/15 text-indigo-400">
-                  <ShieldCheck className="h-5 w-5" />
-                </div>
-                <h3 className="text-base font-semibold text-white">
+            {/* 3-Column Architectural Guarantees */}
+            <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-zinc-200 dark:divide-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] overflow-hidden">
+              <div className="p-6">
+                <ShieldCheck className="h-5 w-5 text-zinc-900 dark:text-zinc-100 mb-4" />
+                <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">
                   Deterministic Go Validation Engine
                 </h3>
-                <p className="mt-2 text-xs sm:text-[13px] leading-relaxed text-slate-400">
-                  Instant, reproducible checks for single points of failure, missing
-                  rate limits, hot-partition risks, and uncached read paths—zero
-                  hallucinations.
+                <p className="mt-2 text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  Reproducible static checks for single points of failure, missing
+                  rate limits, hot-partition risks, and uncached read paths—no AI
+                  guesswork required.
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0d1528] to-[#090e1c] p-6">
-                <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-rose-500/30 bg-rose-500/15 text-rose-400">
-                  <Gauge className="h-5 w-5" />
-                </div>
-                <h3 className="text-base font-semibold text-white">
+              <div className="p-6">
+                <Gauge className="h-5 w-5 text-zinc-900 dark:text-zinc-100 mb-4" />
+                <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">
                   Real Telemetry, Not Multiple Choice
                 </h3>
-                <p className="mt-2 text-xs sm:text-[13px] leading-relaxed text-slate-400">
-                  Every incident updates live RPS, p95 latency, DB pool saturation,
-                  and structured logs as you apply fixes and watch SLOs recover.
+                <p className="mt-2 text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  Every incident recalculates RPS, p95 latency, DB pool saturation,
+                  and structured logs as you deploy mitigations and watch SLOs recover.
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#0d1528] to-[#090e1c] p-6">
-                <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/15 text-emerald-400">
-                  <Trophy className="h-5 w-5" />
-                </div>
-                <h3 className="text-base font-semibold text-white">
-                  Gamified Mastery & Leaderboards
+              <div className="p-6">
+                <Trophy className="h-5 w-5 text-zinc-900 dark:text-zinc-100 mb-4" />
+                <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">
+                  Measurable Progression &amp; XP
                 </h3>
-                <p className="mt-2 text-xs sm:text-[13px] leading-relaxed text-slate-400">
-                  Earn XP for clean architectures, fast incident MTTRs, and passing
-                  checkpoint quizzes while tracking your skill progression over time.
+                <p className="mt-2 text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  Track solved HLD &amp; LLD problems, incident MTTRs, quiz scores,
+                  and leaderboard standing across structured learning tracks.
                 </p>
               </div>
             </div>
           </div>
         </section>
 
-        {/* ================= FEATURED CHALLENGES ================= */}
-        <section className="py-20 lg:py-24 border-b border-white/[0.07]">
+        {/* ================= 03 / FEATURED CHALLENGES ================= */}
+        <section className="py-20 lg:py-24 border-b border-zinc-200 dark:border-zinc-800/80 bg-[#fafafa] dark:bg-[#09090b]">
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
               <div>
-                <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-indigo-400 mb-3">
-                  <Terminal className="h-3.5 w-3.5" />
-                  Hands-On Problem Library
+                <div className="font-mono text-xs uppercase tracking-[0.12em] text-blue-600 dark:text-blue-400 font-medium mb-2.5">
+                  03 / Problem Library
                 </div>
-                <h2 className="text-3xl sm:text-4xl font-bold tracking-[-0.025em] text-white">
-                  Featured System Design Challenges
+                <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-zinc-950 dark:text-white">
+                  System design challenges
                 </h2>
-                <p className="mt-2 text-sm text-slate-400 max-w-xl">
-                  LeetCode-style architecture workspaces with progressive hints,
-                  capacity estimation prompts, automated scoring, and official editorials.
+                <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400 max-w-lg">
+                  Interactive architecture workspaces with progressive hints,
+                  capacity estimation prompts, automated checks, and official editorials.
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                {/* Interactive Difficulty Filter */}
-                <div className="inline-flex items-center rounded-xl border border-white/[0.08] bg-[#0a1020] p-1">
+                <div className="inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-900 p-0.5">
                   {["ALL", "EASY", "MEDIUM", "HARD"].map((level) => (
                     <button
                       key={level}
                       type="button"
                       onClick={() => setDifficultyFilter(level)}
-                      className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold tracking-wide transition-all cursor-pointer ${
+                      className={`rounded-md px-3 py-1.5 text-[11px] font-medium transition-colors cursor-pointer ${
                         difficultyFilter === level
-                          ? "bg-indigo-600 text-white shadow-sm"
-                          : "text-slate-400 hover:text-slate-200"
+                          ? "bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-xs"
+                          : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
                       }`}
                     >
                       {level === "ALL" ? "All" : level}
@@ -546,62 +520,54 @@ export default function LandingPage() {
                   ))}
                 </div>
 
-                <Link href="/problems">
-                  <Button variant="outline" size="sm" className="h-9 border-white/[0.12]">
-                    View All Problems
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
+                <Link
+                  href="/problems"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+                >
+                  All problems
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
             </div>
 
             {problemsLoading ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {Array.from({ length: 6 }).map((_, idx) => (
                   <div
                     key={idx}
-                    className="rounded-2xl border border-white/[0.07] bg-[#0b1121] p-6 space-y-4"
-                  >
-                    <div className="flex justify-between">
-                      <Skeleton className="h-5 w-24" />
-                      <Skeleton className="h-5 w-16" />
-                    </div>
-                    <Skeleton className="h-5 w-3/4" />
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-4 w-1/2" />
-                  </div>
+                    className="h-48 animate-pulse rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] p-5"
+                  />
                 ))}
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {activeProblems.map((p) => (
                   <Link key={p.id} href={`/problems/${p.slug}`} className="group">
-                    <div className="h-full flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#0a1020]/90 p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-500/40 hover:bg-[#0d152a] hover:shadow-[0_16px_40px_-16px_rgba(99,102,241,0.3)]">
+                    <div className="h-full flex flex-col justify-between rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] p-5 transition-all duration-150 hover:border-zinc-300 dark:hover:border-zinc-700 hover:shadow-[0_8px_24px_-16px_rgba(0,0,0,0.16)] dark:hover:bg-[#141418]">
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <Badge variant="info" className="rounded-full px-2.5">
+                          <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
                             {p.category}
-                          </Badge>
-                          <DifficultyBadge difficulty={p.difficulty} />
+                          </span>
+                          <DifficultyTag difficulty={p.difficulty} />
                         </div>
 
-                        <h3 className="mt-4 text-base font-semibold text-white group-hover:text-indigo-300 transition-colors">
+                        <h3 className="mt-3.5 text-[15px] font-semibold text-zinc-950 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                           {p.title}
                         </h3>
 
-                        <p className="mt-2 text-xs sm:text-[13px] leading-relaxed text-slate-400 line-clamp-2">
+                        <p className="mt-2 text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-400 line-clamp-2">
                           {p.summary}
                         </p>
                       </div>
 
-                      <div className="mt-6 pt-4 border-t border-white/[0.06] flex items-center justify-between text-xs">
-                        <span className="inline-flex items-center gap-1 font-mono font-semibold text-indigo-300">
-                          <Zap className="h-3.5 w-3.5 text-amber-400" />
+                      <div className="mt-5 pt-3.5 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between text-xs">
+                        <span className="font-mono text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                           +{p.xpReward} XP
                         </span>
-                        <span className="inline-flex items-center gap-1 font-medium text-slate-300 group-hover:text-white transition-colors">
-                          Solve in Studio
-                          <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                        <span className="inline-flex items-center gap-1 font-medium text-zinc-700 dark:text-zinc-300 group-hover:text-zinc-950 dark:group-hover:text-white">
+                          Open studio
+                          <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                         </span>
                       </div>
                     </div>
@@ -612,154 +578,143 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ================= STRUCTURED COURSES ================= */}
-        <section className="py-20 lg:py-24 border-b border-white/[0.07] bg-[#070b16]">
+        {/* ================= 04 / CURRICULUM ================= */}
+        <section className="py-20 lg:py-24 border-b border-zinc-200 dark:border-zinc-800/80 bg-white dark:bg-[#0c0c0f]">
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
             <div className="flex flex-wrap items-end justify-between gap-4 mb-10">
               <div>
-                <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-violet-400 mb-3">
-                  <GraduationCap className="h-3.5 w-3.5" />
-                  Structured Curriculum
+                <div className="font-mono text-xs uppercase tracking-[0.12em] text-blue-600 dark:text-blue-400 font-medium mb-2.5">
+                  04 / Curriculum
                 </div>
-                <h2 className="text-3xl sm:text-4xl font-bold tracking-[-0.025em] text-white">
-                  Courses & Learning Paths
+                <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-zinc-950 dark:text-white">
+                  Courses &amp; learning paths
                 </h2>
-                <p className="mt-2 text-sm text-slate-400 max-w-xl">
+                <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400 max-w-lg">
                   56+ engineering lessons and 32+ interactive checkpoint quizzes
                   authored by principal architects and SRE leads.
                 </p>
               </div>
-              <Link href="/courses">
-                <Button variant="outline" size="sm" className="h-9 border-white/[0.12]">
-                  Browse Curriculum
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
+              <Link
+                href="/courses"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+              >
+                Browse curriculum
+                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
             {coursesLoading ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 {Array.from({ length: 4 }).map((_, idx) => (
                   <div
                     key={idx}
-                    className="rounded-2xl border border-white/[0.07] bg-[#0b1121] p-6 space-y-4"
-                  >
-                    <Skeleton className="h-5 w-20" />
-                    <Skeleton className="h-5 w-4/5" />
-                    <Skeleton className="h-10 w-full" />
-                  </div>
+                    className="h-52 animate-pulse rounded-xl border border-zinc-200 dark:border-zinc-800 bg-[#fafafa] dark:bg-[#111114]"
+                  />
                 ))}
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-                {featuredCourses.map((c, idx) => {
-                  const accentTop = [
-                    "from-indigo-500 to-blue-500",
-                    "from-rose-500 to-amber-500",
-                    "from-cyan-500 to-teal-500",
-                    "from-violet-500 to-fuchsia-500",
-                  ][idx % 4];
-                  return (
-                    <Link key={c.id} href={`/courses/${c.slug}`} className="group">
-                      <div className="relative h-full flex flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b1122] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-500/40 hover:shadow-xl">
-                        <div
-                          className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${accentTop} opacity-75 group-hover:opacity-100 transition-opacity`}
-                        />
-                        <div className="pt-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <Badge variant="purple" className="rounded-full">
-                              {c.category}
-                            </Badge>
-                            <DifficultyBadge difficulty={c.difficulty} />
-                          </div>
-                          <h3 className="mt-4 text-base font-semibold text-white group-hover:text-indigo-300 transition-colors">
-                            {c.title}
-                          </h3>
-                          <p className="mt-2 text-xs leading-relaxed text-slate-400 line-clamp-2">
-                            {c.subtitle}
-                          </p>
-                        </div>
-
-                        <div className="mt-6 pt-3.5 border-t border-white/[0.07] space-y-2">
-                          <div className="flex items-center justify-between text-[11px] text-slate-400">
-                            <span className="inline-flex items-center gap-1">
-                              <BookOpen className="h-3.5 w-3.5 text-indigo-400" />
-                              {c.lessonCount} lessons
-                            </span>
-                            <span className="inline-flex items-center gap-1">
-                              <Clock className="h-3.5 w-3.5 text-slate-500" />
-                              {c.estimatedHours}h
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between text-[11px] text-slate-500">
-                            <span className="truncate">{c.instructorName}</span>
-                            <ArrowUpRight className="h-3.5 w-3.5 text-slate-500 group-hover:text-indigo-300 transition-colors shrink-0" />
-                          </div>
-                        </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-zinc-200 dark:divide-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-[#fafafa] dark:bg-[#111114] overflow-hidden">
+                {featuredCourses.map((c) => (
+                  <Link
+                    key={c.id}
+                    href={`/courses/${c.slug}`}
+                    className="group flex flex-col justify-between p-5 bg-white dark:bg-[#111114] hover:bg-zinc-50 dark:hover:bg-zinc-900/70 transition-colors"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                          {c.category}
+                        </span>
+                        <DifficultyTag difficulty={c.difficulty} />
                       </div>
-                    </Link>
-                  );
-                })}
+                      <h3 className="mt-4 text-[15px] font-semibold text-zinc-950 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                        {c.title}
+                      </h3>
+                      <p className="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400 line-clamp-2">
+                        {c.subtitle}
+                      </p>
+                    </div>
+
+                    <div className="mt-6 pt-3.5 border-t border-zinc-100 dark:border-zinc-800/80 space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
+                        <span className="inline-flex items-center gap-1">
+                          <BookOpen className="h-3.5 w-3.5" />
+                          {c.lessonCount} lessons
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5" />
+                          {c.estimatedHours}h
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-zinc-400 dark:text-zinc-500">
+                        <span className="truncate">{c.instructorName}</span>
+                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 group-hover:text-zinc-900 dark:group-hover:text-white transition-colors" />
+                      </div>
+                    </div>
+                  </Link>
+                ))}
               </div>
             )}
           </div>
         </section>
 
-        {/* ================= ENGINEER STORIES & FAQ ================= */}
-        <section className="py-20 lg:py-24 border-b border-white/[0.07]">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-12">
-            {/* Testimonials */}
+        {/* ================= 05 / ENGINEER STORIES & FAQ ================= */}
+        <section className="py-20 lg:py-24 border-b border-zinc-200 dark:border-zinc-800/80 bg-[#fafafa] dark:bg-[#09090b]">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-14">
+            {/* Stories */}
             <div className="lg:col-span-6 space-y-6">
               <div>
                 <div className="flex items-center gap-2.5 mb-2">
-                  <span className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-400">
-                    Engineer Outcomes
+                  <span className="font-mono text-xs uppercase tracking-[0.12em] text-blue-600 dark:text-blue-400 font-medium">
+                    05 / Engineer Stories
                   </span>
-                  <Badge className="rounded-full text-[10px]">Demo Stories</Badge>
+                  <span className="rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">
+                    Demo Content
+                  </span>
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-white">
-                  Built for engineers leveling up to Senior & Staff
+                <h2 className="text-2xl font-semibold tracking-[-0.025em] text-zinc-950 dark:text-white">
+                  How engineers practice for Senior &amp; Staff roles
                 </h2>
               </div>
 
-              <div className="space-y-4">
+              <div className="space-y-3.5">
                 {TESTIMONIALS.map((t) => (
                   <div
                     key={t.author}
-                    className="rounded-2xl border border-white/[0.08] bg-[#0a1020]/90 p-5 transition-colors hover:border-white/[0.15]"
+                    className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] p-5"
                   >
-                    <div className="flex items-center justify-between gap-2 mb-3">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-full border border-indigo-500/30 bg-indigo-500/15 font-mono text-xs font-bold text-indigo-300">
+                    <p className="text-[13.5px] leading-relaxed text-zinc-700 dark:text-zinc-300">
+                      &ldquo;{t.quote}&rdquo;
+                    </p>
+                    <div className="mt-4 flex items-center justify-between gap-2 pt-3.5 border-t border-zinc-100 dark:border-zinc-800/80">
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex h-7 w-7 items-center justify-center rounded-full bg-zinc-100 dark:bg-zinc-800 font-mono text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
                           {t.initials}
                         </div>
                         <div>
-                          <div className="text-sm font-semibold text-white">
+                          <div className="text-xs font-semibold text-zinc-950 dark:text-white">
                             {t.author}
                           </div>
-                          <div className="text-[11px] text-slate-400">{t.role}</div>
+                          <div className="text-[11px] text-zinc-500">{t.role}</div>
                         </div>
                       </div>
-                      <span className="hidden sm:inline-flex rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                      <span className="font-mono text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
                         {t.outcome}
                       </span>
                     </div>
-                    <p className="text-xs sm:text-[13px] leading-relaxed text-slate-300">
-                      &ldquo;{t.quote}&rdquo;
-                    </p>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Interactive Accordion FAQ */}
+            {/* FAQ */}
             <div className="lg:col-span-6 space-y-6">
               <div>
-                <div className="text-xs font-semibold uppercase tracking-[0.16em] text-cyan-400 mb-2">
-                  Frequently Asked Questions
+                <div className="font-mono text-xs uppercase tracking-[0.12em] text-blue-600 dark:text-blue-400 font-medium mb-2">
+                  FAQ
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-white">
-                  Everything you need to get started
+                <h2 className="text-2xl font-semibold tracking-[-0.025em] text-zinc-950 dark:text-white">
+                  Common questions
                 </h2>
               </div>
 
@@ -768,59 +723,39 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ================= FINAL HIGH-IMPACT CTA ================= */}
-        <section className="py-20 lg:py-24 bg-[#050811]">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="relative overflow-hidden rounded-3xl border border-indigo-500/25 bg-[#090f20] px-6 py-14 sm:px-12 sm:py-16 text-center shadow-[0_24px_80px_-20px_rgba(79,70,229,0.35)]">
-              <div className="pointer-events-none absolute inset-0 bg-grid-engineering opacity-35" />
-              <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-72 w-[620px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(99,102,241,0.32),transparent_70%)] blur-2xl" />
-
-              <div className="relative z-10 mx-auto max-w-2xl">
-                <div className="inline-flex items-center gap-2 rounded-full border border-indigo-400/30 bg-indigo-500/15 px-3.5 py-1 text-xs font-medium text-indigo-200 mb-5">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Start Architecting in Seconds
+        {/* ================= FINAL CTA ================= */}
+        <section className="py-20 lg:py-24 bg-white dark:bg-[#09090b]">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6">
+            <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-[#fafafa] dark:bg-[#111114] px-6 py-14 sm:px-12 sm:py-16">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+                <div className="max-w-xl">
+                  <div className="font-mono text-xs uppercase tracking-[0.12em] text-zinc-500 mb-3">
+                    Get Started
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-zinc-950 dark:text-white leading-tight">
+                    Ready to architect systems under real production pressure?
+                  </h2>
+                  <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                    Create a free account or sign in immediately with one-click
+                    demo credentials to explore the HLD Studio, Incident Lab, and
+                    Mock Interviews.
+                  </p>
                 </div>
 
-                <h2 className="text-3xl sm:text-4xl font-bold tracking-[-0.025em] text-white leading-tight">
-                  Ready to engineer systems under real production pressure?
-                </h2>
-                <p className="mt-4 text-sm sm:text-base text-slate-400 leading-relaxed">
-                  Create a free account or sign in immediately with one-click demo
-                  accounts to unlock the HLD Studio, Incident Lab, and AI Mock Interviews.
-                </p>
-
-                <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                  <Link href="/register">
-                    <Button
-                      size="lg"
-                      className="h-12 px-7 bg-gradient-to-r from-indigo-600 via-indigo-500 to-blue-600 hover:from-indigo-500 hover:to-blue-500 shadow-[0_10px_30px_-8px_rgba(99,102,241,0.65)] font-semibold"
-                    >
-                      Create Free Account
-                      <ArrowRight className="h-4 w-4" />
-                    </Button>
+                <div className="flex flex-wrap items-center gap-3 shrink-0">
+                  <Link
+                    href="/register"
+                    className="inline-flex h-11 items-center gap-2 rounded-lg bg-zinc-950 px-5 text-sm font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200 transition-colors"
+                  >
+                    Create Free Account
+                    <ArrowRight className="h-4 w-4" />
                   </Link>
-                  <Link href="/login">
-                    <Button
-                      variant="secondary"
-                      size="lg"
-                      className="h-12 px-6 bg-white/[0.06] hover:bg-white/[0.1] border-white/[0.14]"
-                    >
-                      Explore Demo Accounts
-                    </Button>
+                  <Link
+                    href="/login"
+                    className="inline-flex h-11 items-center gap-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-5 text-sm font-medium text-zinc-900 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
+                  >
+                    Explore Demo Accounts
                   </Link>
-                </div>
-
-                <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-slate-400">
-                  {[
-                    "One-click demo logins",
-                    "Deterministic + AI reviews",
-                    "Zero local setup required",
-                  ].map((perk) => (
-                    <span key={perk} className="inline-flex items-center gap-1.5">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                      {perk}
-                    </span>
-                  ))}
                 </div>
               </div>
             </div>

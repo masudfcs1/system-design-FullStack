@@ -4,26 +4,22 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Activity,
   Award,
   BookOpen,
-  Boxes,
   ChevronDown,
-  Cpu,
   LayoutDashboard,
   LogOut,
   Menu,
-  Mic,
   Moon,
   Shield,
-  Sparkles,
   Sun,
-  Terminal,
   Users,
   X,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth";
-import { Button, cn } from "@/components/ui/primitives";
+import { useThemeStore } from "@/store/theme";
+import { BrandLogo } from "@/components/ui/brand-logo";
+import { cn } from "@/components/ui/primitives";
 
 const NAV_LINKS = [
   { href: "/learn", label: "Learn" },
@@ -41,22 +37,9 @@ export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuthStore();
+  const { theme, toggleTheme } = useThemeStore();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [lightMode, setLightMode] = useState(false);
-
-  const toggleTheme = () => {
-    const html = document.documentElement;
-    if (html.classList.contains("light")) {
-      html.classList.remove("light");
-      html.classList.add("dark");
-      setLightMode(false);
-    } else {
-      html.classList.remove("dark");
-      html.classList.add("light");
-      setLightMode(true);
-    }
-  };
 
   const handleLogout = async () => {
     await logout();
@@ -65,25 +48,14 @@ export function Navbar() {
   };
 
   const isAdmin = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
-  const isInstructor =
-    user?.role === "INSTRUCTOR" || isAdmin;
+  const isInstructor = user?.role === "INSTRUCTOR" || isAdmin;
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/[0.07] bg-[#050811]/80 backdrop-blur-xl supports-[backdrop-filter]:bg-[#050811]/70">
+    <header className="sticky top-0 z-50 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-[#fafafa]/85 dark:bg-[#09090b]/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-        <div className="flex items-center gap-6">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-blue-600 to-cyan-500 text-white shadow-lg shadow-indigo-950/60 ring-1 ring-white/15 group-hover:scale-[1.03] transition-transform">
-              <Cpu className="h-5 w-5" />
-            </div>
-            <div className="leading-tight">
-              <span className="text-[15px] font-bold tracking-tight text-white">
-                SystemForge
-              </span>
-              <span className="block text-[9.5px] font-semibold uppercase tracking-[0.18em] text-indigo-400">
-                Engineering Academy
-              </span>
-            </div>
+        <div className="flex items-center gap-7">
+          <Link href="/" className="group focus:outline-none">
+            <BrandLogo />
           </Link>
 
           <nav className="hidden lg:flex items-center gap-0.5">
@@ -96,10 +68,10 @@ export function Navbar() {
                   key={link.href}
                   href={link.href}
                   className={cn(
-                    "px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all",
+                    "px-2.5 py-1.5 rounded-md text-[13px] font-medium transition-colors",
                     active
-                      ? "bg-indigo-500/15 text-indigo-200 border border-indigo-500/30 shadow-sm"
-                      : "text-slate-400 hover:text-white hover:bg-white/[0.05] border border-transparent"
+                      ? "bg-zinc-900/[0.06] text-zinc-950 dark:bg-white/[0.09] dark:text-white"
+                      : "text-zinc-600 hover:text-zinc-950 hover:bg-zinc-900/[0.04] dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-white/[0.05]"
                   )}
                 >
                   {link.label}
@@ -109,69 +81,77 @@ export function Navbar() {
           </nav>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
+          {/* Tactile Dark / Light Mode Toggle */}
           <button
+            type="button"
             onClick={toggleTheme}
-            title="Toggle dark/light mode"
-            className="hidden sm:flex h-8 w-8 items-center justify-center rounded-lg border border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-100 cursor-pointer"
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors cursor-pointer"
           >
-            {lightMode ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+            {theme === "dark" ? (
+              <Sun className="h-4 w-4" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
           </button>
 
           {user ? (
             <div className="relative">
               <button
+                type="button"
                 onClick={() => setMenuOpen((v) => !v)}
-                className="flex items-center gap-2 rounded-lg border border-slate-700/80 bg-slate-900/80 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 cursor-pointer"
+                className="flex items-center gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800/80 transition-colors cursor-pointer"
               >
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-500/25 text-indigo-300 font-semibold">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 text-[11px] font-semibold">
                   {(user.name || user.email)[0].toUpperCase()}
                 </span>
                 <span className="hidden sm:inline max-w-[120px] truncate">
                   {user.name || user.email}
                 </span>
-                <span className="hidden md:inline rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-indigo-300">
+                <span className="hidden md:inline rounded bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 font-mono text-[10px] text-zinc-600 dark:text-zinc-300">
                   {user.role}
                 </span>
-                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
               </button>
 
               {menuOpen && (
                 <div
                   onMouseLeave={() => setMenuOpen(false)}
-                  className="absolute right-0 mt-2 w-56 rounded-xl border border-slate-800 bg-[#0d1424] p-1.5 shadow-2xl"
+                  className="absolute right-0 mt-2 w-56 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-1.5 shadow-xl"
                 >
                   <Link
                     href="/dashboard"
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-slate-200 hover:bg-slate-800"
+                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900"
                   >
-                    <LayoutDashboard className="h-4 w-4 text-indigo-400" />
+                    <LayoutDashboard className="h-4 w-4 text-zinc-500" />
                     Dashboard
                   </Link>
                   <Link
                     href="/community"
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-slate-200 hover:bg-slate-800"
+                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900"
                   >
-                    <Users className="h-4 w-4 text-sky-400" />
-                    Community & Discussions
+                    <Users className="h-4 w-4 text-zinc-500" />
+                    Community &amp; Discussions
                   </Link>
                   <Link
                     href="/profile"
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-slate-200 hover:bg-slate-800"
+                    className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900"
                   >
-                    <Award className="h-4 w-4 text-amber-400" />
-                    Profile & Settings
+                    <Award className="h-4 w-4 text-zinc-500" />
+                    Profile &amp; Settings
                   </Link>
                   {isInstructor && (
                     <Link
                       href="/instructor"
                       onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-slate-200 hover:bg-slate-800"
+                      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900"
                     >
-                      <BookOpen className="h-4 w-4 text-emerald-400" />
+                      <BookOpen className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                       Instructor Studio
                     </Link>
                   )}
@@ -179,16 +159,17 @@ export function Navbar() {
                     <Link
                       href="/admin"
                       onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-rose-300 hover:bg-rose-500/10"
+                      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10"
                     >
-                      <Shield className="h-4 w-4 text-rose-400" />
+                      <Shield className="h-4 w-4" />
                       Admin Console
                     </Link>
                   )}
-                  <div className="my-1 border-t border-slate-800" />
+                  <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
                   <button
+                    type="button"
                     onClick={handleLogout}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-950 dark:hover:text-white cursor-pointer"
                   >
                     <LogOut className="h-4 w-4" />
                     Sign Out
@@ -197,23 +178,27 @@ export function Navbar() {
               )}
             </div>
           ) : (
-            <div className="flex items-center gap-2">
-              <Link href="/login">
-                <Button variant="ghost" size="sm">
-                  Log In
-                </Button>
+            <div className="flex items-center gap-1.5">
+              <Link
+                href="/login"
+                className="inline-flex h-8 items-center justify-center rounded-lg px-3 text-[13px] font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white transition-colors"
+              >
+                Log in
               </Link>
-              <Link href="/register">
-                <Button variant="primary" size="sm">
-                  Sign Up
-                </Button>
+              <Link
+                href="/register"
+                className="inline-flex h-8 items-center justify-center rounded-lg bg-zinc-950 px-3.5 text-[13px] font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200 transition-colors shadow-xs"
+              >
+                Sign up
               </Link>
             </div>
           )}
 
           <button
+            type="button"
             onClick={() => setMobileOpen((v) => !v)}
-            className="lg:hidden rounded-lg border border-slate-800 p-2 text-slate-300"
+            aria-label="Toggle menu"
+            className="lg:hidden rounded-lg border border-zinc-200 dark:border-zinc-800 p-1.5 text-zinc-700 dark:text-zinc-300"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
@@ -221,13 +206,13 @@ export function Navbar() {
       </div>
 
       {mobileOpen && (
-        <div className="lg:hidden border-t border-slate-800 bg-[#070b14] px-4 py-3 space-y-1">
+        <div className="lg:hidden border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#09090b] px-4 py-3 space-y-1">
           {NAV_LINKS.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               onClick={() => setMobileOpen(false)}
-              className="block rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-800"
+              className="block rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900"
             >
               {link.label}
             </Link>
@@ -235,7 +220,7 @@ export function Navbar() {
           <Link
             href="/community"
             onClick={() => setMobileOpen(false)}
-            className="block rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-800"
+            className="block rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900"
           >
             Community
           </Link>
