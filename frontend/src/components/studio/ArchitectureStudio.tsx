@@ -24,24 +24,47 @@ import { jsPDF } from "jspdf";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignHorizontalSpaceAround,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  AlignVerticalSpaceAround,
   CheckCircle2,
   ClipboardCopy,
   Download,
   Eye,
   EyeOff,
-  FileJson,
+  Grid,
+  Hand,
   History,
+  Keyboard,
   Layers,
+  LayoutGrid,
+  Magnet,
+  Maximize2,
+  Moon,
+  MousePointer2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
+  Play,
   Plus,
   Redo2,
   Save,
   Search,
   Sparkles,
-  StickyNote,
+  Square,
   SquareDashed,
+  StickyNote,
+  Sun,
   Trash2,
   Undo2,
   Upload,
+  Workflow,
   X,
 } from "lucide-react";
 
@@ -52,9 +75,22 @@ import {
   ValidationReport,
 } from "@/lib/types";
 import { useAuthStore } from "@/store/auth";
+import { useThemeStore } from "@/store/theme";
 import { useToastStore } from "@/store/toast";
-import { Badge, Button, Card } from "@/components/ui/primitives";
 import { ComponentIcon, STUDIO_NODE_TYPES } from "./node-types";
+import {
+  LOAD_PROFILES,
+  LoadProfileId,
+  runStudioSimulation,
+  StudioRunResult,
+} from "./simulation-engine";
+import {
+  alignSelectedNodes,
+  autoLayoutGraph,
+  distributeSelectedNodes,
+} from "./layout-utils";
+import { STUDIO_TEMPLATES } from "./templates";
+import { RunConsole } from "./RunConsole";
 
 export interface LayerItem {
   id: string;
@@ -103,6 +139,7 @@ export function ArchitectureStudio({
   submitLabel = "Submit Solution",
 }: ArchitectureStudioProps) {
   const user = useAuthStore((s) => s.user);
+  const { theme, toggleTheme } = useThemeStore();
   const pushToast = useToastStore((s) => s.push);
 
   const canvasWrapperRef = useRef<HTMLDivElement>(null);
@@ -124,6 +161,22 @@ export function ArchitectureStudio({
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
 
+  // Professional Studio Tool State
+  const [toolMode, setToolMode] = useState<"select" | "pan">("select");
+  const [snapToGrid, setSnapToGrid] = useState(true);
+  const [gridStyle, setGridStyle] = useState<"dots" | "lines" | "none">("dots");
+  const [layoutDir, setLayoutDir] = useState<"LR" | "TB">("LR");
+  const [leftOpen, setLeftOpen] = useState(true);
+  const [rightOpen, setRightOpen] = useState(true);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  // Live Run Simulation State
+  const [isRunning, setIsRunning] = useState(false);
+  const [loadProfile, setLoadProfile] = useState<LoadProfileId>("normal");
+  const [runResult, setRunResult] = useState<StudioRunResult | null>(null);
+  const [consoleOpen, setConsoleOpen] = useState(false);
+
   // Undo / Redo + Clipboard
   const [history, setHistory] = useState<{ nodes: Node[]; edges: Edge[] }[]>([]);
   const [redoStack, setRedoStack] = useState<{ nodes: Node[]; edges: Edge[] }[]>([]);
@@ -144,6 +197,8 @@ export function ArchitectureStudio({
   const [rightTab, setRightTab] = useState<"inspector" | "validation" | "layers">("inspector");
   const [submitting, setSubmitting] = useState(false);
 
+  const isDark = theme === "dark";
+
   // Sync props when switching architectures or problems
   useEffect(() => {
     setArchId(propArchId);
@@ -151,6 +206,9 @@ export function ArchitectureStudio({
     setNodes(initialNodes);
     setEdges(initialEdges);
     setSaveState("idle");
+    setIsRunning(false);
+    setRunResult(null);
+    setConsoleOpen(false);
   }, [propArchId, initialTitle, initialNodes, initialEdges, setNodes, setEdges]);
 
   // Load component library from Go API
@@ -184,6 +242,11 @@ export function ArchitectureStudio({
       );
     });
   }, [components, searchTerm, categoryFilter]);
+
+  const modeTemplates = useMemo(
+    () => STUDIO_TEMPLATES.filter((t) => t.mode === mode),
+    [mode]
+  );
 
   const pushHistorySnapshot = useCallback(() => {
     setHistory((h) => [...h.slice(-24), { nodes, edges }]);
@@ -224,40 +287,10 @@ export function ArchitectureStudio({
       ...n,
       id: `${n.id}-copy-${Date.now().toString(36).slice(-4)}`,
       selected: true,
-      position: { x: n.position.x + 40, y: n.position.y + 40 },
+      position: { x: n.position.x + 48, y: n.position.y + 48 },
     }));
     setNodes((nds) => [...nds.map((x) => ({ ...x, selected: false })), ...cloned]);
   }, [clipboard, pushHistorySnapshot, setNodes]);
-
-  // Keyboard shortcuts
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (
-        target?.tagName === "INPUT" ||
-        target?.tagName === "TEXTAREA" ||
-        target?.tagName === "SELECT"
-      ) {
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
-        e.preventDefault();
-        if (e.shiftKey) handleRedo();
-        else handleUndo();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
-        e.preventDefault();
-        handleRedo();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") {
-        e.preventDefault();
-        handleCopy();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") {
-        e.preventDefault();
-        handlePaste();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleUndo, handleRedo, handleCopy, handlePaste]);
 
   // Deterministic live validation against Go backend
   const runValidation = useCallback(async () => {
@@ -268,7 +301,6 @@ export function ArchitectureStudio({
       });
       setValidation(report);
 
-      // Annotate nodes with finding counts
       const errs = new Map<string, number>();
       const warns = new Map<string, number>();
       for (const f of report.findings || []) {
@@ -292,34 +324,126 @@ export function ArchitectureStudio({
     }
   }, [mode, nodes, edges, setNodes]);
 
+  // Execute live architecture Run simulation + backend validation
+  const executeRun = useCallback(
+    (profileOverride?: LoadProfileId) => {
+      const activeProfile = profileOverride ?? loadProfile;
+      const result = runStudioSimulation(mode, nodes, edges, activeProfile);
+      setRunResult(result);
+      setIsRunning(true);
+      setConsoleOpen(true);
+      void runValidation();
+    },
+    [mode, nodes, edges, loadProfile, runValidation]
+  );
+
+  const stopRun = useCallback(() => {
+    setIsRunning(false);
+  }, []);
+
+  // Live re-evaluate while Run mode is active if topology/config/profile changes
+  useEffect(() => {
+    if (!isRunning) return;
+    const t = setTimeout(() => {
+      const next = runStudioSimulation(mode, nodes, edges, loadProfile);
+      setRunResult(next);
+    }, 180);
+    return () => clearTimeout(t);
+  }, [isRunning, mode, nodes, edges, loadProfile]);
+
+  // Auto-validation debounce
   useEffect(() => {
     const timer = setTimeout(() => {
       if (nodes.length > 0) {
         void runValidation();
       }
-    }, 650);
+    }, 700);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodes.length, edges.length, mode]);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.tagName === "SELECT"
+      ) {
+        return;
+      }
+      const mod = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+
+      if (mod && key === "enter") {
+        e.preventDefault();
+        if (isRunning) stopRun();
+        else executeRun();
+      } else if (mod && key === "z") {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+      } else if (mod && key === "y") {
+        e.preventDefault();
+        handleRedo();
+      } else if (mod && key === "c") {
+        e.preventDefault();
+        handleCopy();
+      } else if (mod && key === "v") {
+        e.preventDefault();
+        handlePaste();
+      } else if (mod && e.key === "\\") {
+        e.preventDefault();
+        const bothOpen = leftOpen || rightOpen;
+        setLeftOpen(!bothOpen);
+        setRightOpen(!bothOpen);
+      } else if (!mod && key === "v") {
+        setToolMode("select");
+      } else if (!mod && key === "h") {
+        setToolMode("pan");
+      } else if (!mod && e.key === "?") {
+        setShortcutsOpen((v) => !v);
+      } else if (e.key === "Escape") {
+        setTemplatesOpen(false);
+        setShortcutsOpen(false);
+        setContextMenu(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    handleUndo,
+    handleRedo,
+    handleCopy,
+    handlePaste,
+    isRunning,
+    executeRun,
+    stopRun,
+    leftOpen,
+    rightOpen,
+  ]);
 
   const onConnect: OnConnect = useCallback(
     (connection: Connection) => {
       pushHistorySnapshot();
       const defaultLabel = mode === "LLD" ? "Association" : "HTTPS";
+      const strokeColor = isDark ? "#60a5fa" : "#2563eb";
       setEdges((eds) =>
         addEdge(
           {
             ...connection,
+            type: "smoothstep",
             animated: mode === "HLD",
             label: defaultLabel,
-            markerEnd: { type: MarkerType.ArrowClosed, color: "#6366f1" },
-            style: { stroke: "#6366f1", strokeWidth: 2 },
+            markerEnd: { type: MarkerType.ArrowClosed, color: strokeColor },
+            style: { stroke: strokeColor, strokeWidth: 1.75 },
           },
           eds
         )
       );
     },
-    [mode, pushHistorySnapshot, setEdges]
+    [mode, isDark, pushHistorySnapshot, setEdges]
   );
 
   const addComponentAt = useCallback(
@@ -327,8 +451,8 @@ export function ArchitectureStudio({
       pushHistorySnapshot();
       const id = `${comp.id}-${Date.now().toString(36).slice(-5)}`;
       const position = pos || {
-        x: 160 + (nodes.length % 4) * 180,
-        y: 120 + Math.floor(nodes.length / 4) * 120,
+        x: 144 + (nodes.length % 4) * 208,
+        y: 112 + Math.floor(nodes.length / 4) * 128,
       };
       const newNode: Node = {
         id,
@@ -377,7 +501,7 @@ export function ArchitectureStudio({
         position: { x: 240, y: 80 },
         data: {
           label: "Design Trade-off",
-          description: "Explain consistency, TTL, or failover choice here.",
+          description: "Document consistency, TTL, or failover choice here.",
           layerId: activeLayerId,
         },
       },
@@ -392,7 +516,7 @@ export function ArchitectureStudio({
       {
         id,
         type: "group",
-        position: { x: 100, y: 100 },
+        position: { x: 96, y: 96 },
         style: { width: 420, height: 260, zIndex: -1 },
         data: { label: "Private VPC / Bounded Context", layerId: activeLayerId },
       },
@@ -400,6 +524,54 @@ export function ArchitectureStudio({
     ]);
     setSelectedNodeId(id);
   };
+
+  const handleAutoLayout = () => {
+    if (nodes.length === 0) return;
+    pushHistorySnapshot();
+    const nextDir = layoutDir;
+    const arranged = autoLayoutGraph(nodes, edges, nextDir);
+    setNodes(arranged);
+    setLayoutDir(nextDir === "LR" ? "TB" : "LR");
+    setTimeout(() => {
+      rfInstance?.fitView({ padding: 0.2, duration: 320 });
+    }, 40);
+    pushToast({
+      title: `Auto-arranged (${nextDir === "LR" ? "Left → Right" : "Top → Bottom"})`,
+      variant: "info",
+    });
+  };
+
+  const handleApplyTemplate = (tplId: string) => {
+    const tpl = STUDIO_TEMPLATES.find((t) => t.id === tplId);
+    if (!tpl) return;
+    pushHistorySnapshot();
+    setTitle(tpl.name);
+    setNodes(tpl.nodes);
+    setEdges(tpl.edges);
+    setTemplatesOpen(false);
+    setIsRunning(false);
+    setRunResult(null);
+    setTimeout(() => {
+      rfInstance?.fitView({ padding: 0.2, duration: 320 });
+    }, 60);
+    pushToast({ title: `Loaded template: ${tpl.name}`, variant: "success" });
+  };
+
+  const focusNodeOnCanvas = useCallback(
+    (nodeId: string) => {
+      const target = nodes.find((n) => n.id === nodeId);
+      if (!target) return;
+      setSelectedNodeId(nodeId);
+      setSelectedEdgeId(null);
+      setRightOpen(true);
+      setRightTab("inspector");
+      rfInstance?.setCenter(target.position.x + 90, target.position.y + 40, {
+        zoom: 1.15,
+        duration: 350,
+      });
+    },
+    [nodes, rfInstance]
+  );
 
   const saveArchitecture = useCallback(
     async (saveVersion = false, versionLabel = "") => {
@@ -413,11 +585,17 @@ export function ArchitectureStudio({
       }
       setSaveState("saving");
       try {
+        // Strip transient runtime telemetry before persisting
+        const cleanNodes = nodes.map((n) => {
+          const restData = { ...(n.data as Record<string, unknown>) };
+          delete restData.simMetric;
+          return { ...n, data: restData };
+        });
         const payload = {
           title,
           kind: mode,
           isPublic,
-          nodes,
+          nodes: cleanNodes,
           edges,
           layers,
           saveVersion,
@@ -535,16 +713,17 @@ export function ArchitectureStudio({
 
     const el = canvasWrapperRef.current;
     if (!el) return;
+    const exportBg = isDark ? "#09090b" : "#fafafa";
     try {
       if (fmt === "svg") {
-        const dataUrl = await toSvg(el, { backgroundColor: "#070b14" });
+        const dataUrl = await toSvg(el, { backgroundColor: exportBg });
         const a = document.createElement("a");
         a.href = dataUrl;
         a.download = `${title.toLowerCase().replace(/\s+/g, "-")}.svg`;
         a.click();
       } else {
         const dataUrl = await toPng(el, {
-          backgroundColor: "#070b14",
+          backgroundColor: exportBg,
           pixelRatio: 2,
         });
         if (fmt === "png") {
@@ -594,6 +773,10 @@ export function ArchitectureStudio({
     () => edges.find((e) => e.id === selectedEdgeId) || null,
     [edges, selectedEdgeId]
   );
+  const selectedCount = useMemo(
+    () => nodes.filter((n) => n.selected).length,
+    [nodes]
+  );
   const selectedCompDef = selectedNode
     ? componentMap.get(String(selectedNode.data?.componentType || ""))
     : undefined;
@@ -603,14 +786,63 @@ export function ArchitectureStudio({
     [layers]
   );
 
+  // Merge layer visibility + live Run node telemetry without mutating base state
   const displayNodes = useMemo(
     () =>
       nodes.map((n) => {
         const lid = String(n.data?.layerId || "default");
-        return { ...n, hidden: !visibleLayerSet.has(lid) && visibleLayerSet.size > 0 };
+        const hidden = !visibleLayerSet.has(lid) && visibleLayerSet.size > 0;
+        const simMetric = isRunning ? runResult?.nodeMetrics[n.id] : undefined;
+        return {
+          ...n,
+          hidden,
+          data: {
+            ...n.data,
+            simMetric,
+          },
+        };
       }),
-    [nodes, visibleLayerSet]
+    [nodes, visibleLayerSet, isRunning, runResult]
   );
+
+  // Merge live Run traffic coloring & animation onto edges
+  const displayEdges = useMemo(() => {
+    const baseStroke = isDark ? "#52525b" : "#a1a1aa";
+    return edges.map((e) => {
+      if (!isRunning || !runResult) {
+        return {
+          ...e,
+          style: {
+            ...e.style,
+            stroke: (e.style?.stroke as string) || baseStroke,
+            strokeWidth: (e.style?.strokeWidth as number) || 1.75,
+          },
+        };
+      }
+      const em = runResult.edgeMetrics[e.id];
+      const stroke =
+        !em || !em.active
+          ? isDark
+            ? "#3f3f46"
+            : "#d4d4d8"
+          : em.health === "critical"
+          ? "#e11d48"
+          : em.health === "degraded"
+          ? "#d97706"
+          : "#10b981";
+      return {
+        ...e,
+        animated: Boolean(em?.active),
+        style: {
+          ...e.style,
+          stroke,
+          strokeWidth: em?.active ? (em.health === "critical" ? 2.5 : 2.1) : 1.25,
+          strokeDasharray: !em?.active ? "4 4" : undefined,
+        },
+        markerEnd: { type: MarkerType.ArrowClosed, color: stroke },
+      };
+    });
+  }, [edges, isRunning, runResult, isDark]);
 
   const updateSelectedNodeData = (patch: Record<string, unknown>) => {
     if (!selectedNodeId) return;
@@ -642,92 +874,318 @@ export function ArchitectureStudio({
     );
   };
 
+  const iconBtnCls =
+    "inline-flex h-8 w-8 items-center justify-center rounded-md text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800/80 disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer";
+  const activeIconBtnCls =
+    "inline-flex h-8 w-8 items-center justify-center rounded-md bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 transition-colors cursor-pointer";
+  const subtleBtnCls =
+    "inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer";
+
   return (
     <div
-      className={`flex flex-col rounded-xl border border-slate-800 bg-[#080d1a] overflow-hidden ${
-        compact ? "h-[680px]" : "h-[calc(100vh-4.5rem)]"
+      className={`flex flex-col rounded-xl border border-zinc-200 dark:border-zinc-800 bg-[#fafafa] dark:bg-[#09090b] overflow-hidden shadow-xs ${
+        compact ? "h-[700px]" : "h-[calc(100vh-4.5rem)]"
       }`}
     >
-      {/* Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-[#0b1120] px-3 py-2">
+      {/* ================= TOP STUDIO TOOLBAR ================= */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] px-3 py-2">
+        {/* Left: Mode badge + Editable Title + Save status */}
         <div className="flex items-center gap-2 min-w-0">
-          <Badge variant="purple">{mode}</Badge>
+          <button
+            type="button"
+            onClick={() => setLeftOpen((v) => !v)}
+            className={iconBtnCls}
+            title={leftOpen ? "Hide component palette" : "Show component palette"}
+          >
+            {leftOpen ? (
+              <PanelLeftClose className="h-4 w-4" />
+            ) : (
+              <PanelLeftOpen className="h-4 w-4" />
+            )}
+          </button>
+
+          <span className="rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-zinc-700 dark:text-zinc-200">
+            {mode}
+          </span>
+
           <input
             value={title}
             onChange={(e) => {
               setTitle(e.target.value);
               setSaveState("unsaved");
             }}
-            className="bg-transparent text-sm font-semibold text-white border border-transparent hover:border-slate-700 focus:border-indigo-500 rounded px-2 py-1 focus:outline-none w-48 sm:w-64 truncate"
+            className="bg-transparent text-sm font-semibold text-zinc-950 dark:text-white border border-transparent hover:border-zinc-200 dark:hover:border-zinc-700 focus:border-blue-500 rounded-md px-2 py-1 focus:outline-none w-40 sm:w-56 truncate"
           />
-          <span className="hidden md:inline text-[11px] font-mono text-slate-500">
+
+          <span className="hidden xl:inline text-[11px] font-mono text-zinc-400 dark:text-zinc-500">
             {saveState === "saving"
               ? "Saving..."
               : saveState === "saved"
               ? "Saved"
               : saveState === "unsaved"
-              ? "Unsaved changes"
+              ? "Modified"
               : "Ready"}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button variant="ghost" size="sm" onClick={handleUndo} disabled={!history.length} title="Undo (Ctrl+Z)">
+        {/* Center/Right: Professional Tools + Prominent Run Controls */}
+        <div className="flex flex-wrap items-center gap-1">
+          {/* Select / Pan Tool Toggle */}
+          <div className="inline-flex items-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 p-0.5">
+            <button
+              type="button"
+              onClick={() => setToolMode("select")}
+              title="Select & Marquee (V)"
+              className={`inline-flex h-7 w-7 items-center justify-center rounded transition-colors cursor-pointer ${
+                toolMode === "select"
+                  ? "bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-2xs"
+                  : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
+              }`}
+            >
+              <MousePointer2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setToolMode("pan")}
+              title="Pan Canvas (H)"
+              className={`inline-flex h-7 w-7 items-center justify-center rounded transition-colors cursor-pointer ${
+                toolMode === "pan"
+                  ? "bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-2xs"
+                  : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
+              }`}
+            >
+              <Hand className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            className={iconBtnCls}
+            onClick={handleUndo}
+            disabled={!history.length}
+            title="Undo (⌘Z)"
+          >
             <Undo2 className="h-3.5 w-3.5" />
-          </Button>
-          <Button variant="ghost" size="sm" onClick={handleRedo} disabled={!redoStack.length} title="Redo (Ctrl+Y)">
+          </button>
+          <button
+            type="button"
+            className={iconBtnCls}
+            onClick={handleRedo}
+            disabled={!redoStack.length}
+            title="Redo (⌘⇧Z)"
+          >
             <Redo2 className="h-3.5 w-3.5" />
-          </Button>
-          <Button variant="ghost" size="sm" onClick={handleCopy} title="Copy (Ctrl+C)">
+          </button>
+          <button
+            type="button"
+            className={iconBtnCls}
+            onClick={handleCopy}
+            title="Copy selected (⌘C)"
+          >
             <ClipboardCopy className="h-3.5 w-3.5" />
-          </Button>
-          <Button variant="ghost" size="sm" onClick={addAnnotation} title="Add Note">
+          </button>
+
+          <div className="h-5 w-px bg-zinc-200 dark:bg-zinc-800 mx-0.5" />
+
+          {/* Canvas Helpers: Auto-Layout, Note, Group, Snap, Grid, Fit */}
+          <button
+            type="button"
+            className={iconBtnCls}
+            onClick={handleAutoLayout}
+            title={`Auto-Layout (${layoutDir === "LR" ? "Left → Right" : "Top → Bottom"})`}
+          >
+            <Workflow className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            className={iconBtnCls}
+            onClick={addAnnotation}
+            title="Add Architecture Note"
+          >
             <StickyNote className="h-3.5 w-3.5" />
-            <span className="hidden xl:inline">Note</span>
-          </Button>
-          <Button variant="ghost" size="sm" onClick={addGroupBox} title="Add Group Container">
+          </button>
+          <button
+            type="button"
+            className={iconBtnCls}
+            onClick={addGroupBox}
+            title="Add VPC / Bounded Context Group"
+          >
             <SquareDashed className="h-3.5 w-3.5" />
-            <span className="hidden xl:inline">Group</span>
-          </Button>
+          </button>
+          <button
+            type="button"
+            className={snapToGrid ? activeIconBtnCls : iconBtnCls}
+            onClick={() => setSnapToGrid((v) => !v)}
+            title={snapToGrid ? "Snap-to-Grid: ON" : "Snap-to-Grid: OFF"}
+          >
+            <Magnet className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            className={iconBtnCls}
+            onClick={() =>
+              setGridStyle((s) =>
+                s === "dots" ? "lines" : s === "lines" ? "none" : "dots"
+              )
+            }
+            title={`Canvas Grid: ${gridStyle}`}
+          >
+            <Grid className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            className={iconBtnCls}
+            onClick={() => rfInstance?.fitView({ padding: 0.2, duration: 300 })}
+            title="Fit View"
+          >
+            <Maximize2 className="h-3.5 w-3.5" />
+          </button>
 
-          <div className="h-5 w-px bg-slate-800 mx-1" />
+          {/* Templates Dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setTemplatesOpen((v) => !v)}
+              className={subtleBtnCls}
+              title="Load Architecture Starter Template"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span className="hidden xl:inline">Templates</span>
+            </button>
+            {templatesOpen && (
+              <div className="absolute right-0 mt-1.5 z-50 w-72 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] p-2 shadow-xl space-y-1">
+                <div className="flex items-center justify-between px-2 py-1">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                    {mode} Starter Templates
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setTemplatesOpen(false)}
+                    className="text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                {modeTemplates.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => handleApplyTemplate(tpl.id)}
+                    className="w-full text-left rounded-lg p-2.5 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                        {tpl.name}
+                      </span>
+                      <span className="font-mono text-[10px] text-zinc-500">
+                        {tpl.category}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-2">
+                      {tpl.description}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
 
-          <Button variant="secondary" size="sm" onClick={runValidation}>
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-            Validate {validation ? `(${validation.score})` : ""}
-          </Button>
-          <Button variant="secondary" size="sm" onClick={runAIReview}>
-            <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
-            AI Review
-          </Button>
+          <div className="h-5 w-px bg-zinc-200 dark:bg-zinc-800 mx-0.5" />
 
-          <Button variant="outline" size="sm" onClick={() => saveArchitecture(true)}>
+          {/* ================= PRIMARY RUN BUTTON + LOAD PROFILE ================= */}
+          <div className="inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-700/80 overflow-hidden shadow-2xs">
+            {mode === "HLD" && (
+              <select
+                value={loadProfile}
+                onChange={(e) => {
+                  const next = e.target.value as LoadProfileId;
+                  setLoadProfile(next);
+                  if (isRunning) executeRun(next);
+                }}
+                aria-label="Simulation load profile"
+                className="h-8 bg-zinc-50 dark:bg-zinc-900 px-2 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 border-r border-zinc-200 dark:border-zinc-700/80 focus:outline-none cursor-pointer"
+              >
+                {LOAD_PROFILES.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.shortLabel}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {isRunning ? (
+              <button
+                type="button"
+                onClick={stopRun}
+                title="Stop Simulation (⌘Enter)"
+                className="inline-flex h-8 items-center gap-1.5 bg-rose-600 hover:bg-rose-500 px-3 text-xs font-semibold text-white transition-colors cursor-pointer"
+              >
+                <Square className="h-3 w-3 fill-current" />
+                Stop
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => executeRun()}
+                title="Run Architecture Simulation & Validation (⌘Enter)"
+                className="inline-flex h-8 items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 px-3.5 text-xs font-semibold text-white transition-colors cursor-pointer"
+              >
+                <Play className="h-3 w-3 fill-current" />
+                Run
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className={subtleBtnCls}
+            onClick={runAIReview}
+            title="AI / Deterministic Deep Review"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+            <span className="hidden lg:inline">Review</span>
+          </button>
+
+          <button
+            type="button"
+            className={subtleBtnCls}
+            onClick={() => saveArchitecture(true)}
+            title="Save Snapshot"
+          >
             <Save className="h-3.5 w-3.5" />
-            Save
-          </Button>
-          <Button variant="ghost" size="sm" onClick={loadVersions} title="Version History">
-            <History className="h-3.5 w-3.5" />
-          </Button>
+            <span className="hidden xl:inline">Save</span>
+          </button>
 
+          <button
+            type="button"
+            className={iconBtnCls}
+            onClick={loadVersions}
+            title="Version History"
+          >
+            <History className="h-3.5 w-3.5" />
+          </button>
+
+          {/* Export / Import Menu */}
           <div className="relative group">
-            <Button variant="ghost" size="sm">
+            <button type="button" className={iconBtnCls} title="Export / Import">
               <Download className="h-3.5 w-3.5" />
-              Export
-            </Button>
+            </button>
             <div className="hidden group-hover:block absolute right-0 top-full pt-1 z-50">
-              <div className="w-36 rounded-lg border border-slate-700 bg-[#0d1424] p-1 shadow-xl">
+              <div className="w-36 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] p-1 shadow-xl">
                 {(["png", "svg", "pdf", "json"] as const).map((fmt) => (
                   <button
                     key={fmt}
+                    type="button"
                     onClick={() => exportDiagram(fmt)}
-                    className="block w-full rounded px-2.5 py-1.5 text-left text-xs text-slate-200 hover:bg-slate-800 uppercase cursor-pointer"
+                    className="block w-full rounded px-2.5 py-1.5 text-left text-xs text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 uppercase cursor-pointer"
                   >
                     Export {fmt}
                   </button>
                 ))}
                 <button
+                  type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex w-full items-center gap-1.5 rounded px-2.5 py-1.5 text-left text-xs text-indigo-300 hover:bg-slate-800 cursor-pointer"
+                  className="flex w-full items-center gap-1.5 rounded px-2.5 py-1.5 text-left text-xs text-blue-600 dark:text-blue-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
                 >
                   <Upload className="h-3 w-3" /> Import JSON
                 </button>
@@ -742,9 +1200,44 @@ export function ArchitectureStudio({
             className="hidden"
           />
 
+          <div className="h-5 w-px bg-zinc-200 dark:bg-zinc-800 mx-0.5" />
+
+          {/* In-Studio Day / Dark Mode Toggle + Shortcuts + Right Panel Toggle */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className={iconBtnCls}
+            title={isDark ? "Switch Studio to Day mode" : "Switch Studio to Dark mode"}
+            aria-label={isDark ? "Switch to Day mode" : "Switch to Dark mode"}
+          >
+            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShortcutsOpen(true)}
+            className={iconBtnCls}
+            title="Keyboard Shortcuts (?)"
+          >
+            <Keyboard className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRightOpen((v) => !v)}
+            className={iconBtnCls}
+            title={rightOpen ? "Hide Inspector" : "Show Inspector"}
+          >
+            {rightOpen ? (
+              <PanelRightClose className="h-4 w-4" />
+            ) : (
+              <PanelRightOpen className="h-4 w-4" />
+            )}
+          </button>
+
           {onSubmitSolution && (
-            <Button
-              size="sm"
+            <button
+              type="button"
               disabled={submitting}
               onClick={async () => {
                 setSubmitting(true);
@@ -754,628 +1247,872 @@ export function ArchitectureStudio({
                   setSubmitting(false);
                 }
               }}
+              className="ml-1 inline-flex h-8 items-center rounded-md bg-zinc-950 dark:bg-zinc-100 px-3 text-xs font-semibold text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 cursor-pointer"
             >
               {submitting ? "Evaluating..." : submitLabel}
-            </Button>
+            </button>
           )}
         </div>
       </div>
 
-      {/* Main 3-Pane Studio */}
+      {/* ================= MAIN 3-PANE WORKSPACE ================= */}
       <div className="flex-1 flex min-h-0">
         {/* Left: Searchable Component Library */}
-        <aside className="w-64 shrink-0 border-r border-slate-800 bg-[#0a101d] flex flex-col min-h-0">
-          <div className="p-3 border-b border-slate-800 space-y-2">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-500" />
-              <input
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search components..."
-                className="w-full rounded-lg border border-slate-800 bg-slate-950 pl-8 pr-2.5 py-1.5 text-xs text-slate-200 placeholder:text-slate-600 focus:border-indigo-500 focus:outline-none"
-              />
+        {leftOpen && (
+          <aside className="w-64 shrink-0 border-r border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] flex flex-col min-h-0">
+            <div className="p-3 border-b border-zinc-200 dark:border-zinc-800 space-y-2.5">
+              <div className="relative">
+                <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-zinc-400" />
+                <input
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Search components..."
+                  className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 pl-8 pr-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {categories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCategoryFilter(cat)}
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors cursor-pointer ${
+                      categoryFilter === cat
+                        ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
+                        : "bg-zinc-100 text-zinc-600 hover:text-zinc-950 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="flex flex-wrap gap-1">
-              {categories.map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => setCategoryFilter(cat)}
-                  className={`rounded px-1.5 py-0.5 text-[10px] font-medium cursor-pointer ${
-                    categoryFilter === cat
-                      ? "bg-indigo-500/25 text-indigo-300 border border-indigo-500/40"
-                      : "bg-slate-900 text-slate-400 hover:text-slate-200"
-                  }`}
+
+            <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5">
+              {filteredComponents.map((c) => (
+                <div
+                  key={c.id}
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData("application/systemforge-component", c.id);
+                    e.dataTransfer.effectAllowed = "move";
+                  }}
+                  onClick={() => addComponentAt(c)}
+                  title="Drag onto canvas or click to add"
+                  className="flex items-center gap-2.5 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-900/50 p-2 hover:border-zinc-300 dark:hover:border-zinc-700 hover:bg-white dark:hover:bg-zinc-800/70 transition cursor-grab active:cursor-grabbing"
                 >
-                  {cat}
-                </button>
+                  <div
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-black/[0.05] dark:border-white/[0.06]"
+                    style={{ backgroundColor: `${c.color}18`, color: c.color }}
+                  >
+                    <ComponentIcon name={c.icon} className="h-3.5 w-3.5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-xs font-medium text-zinc-900 dark:text-zinc-100">
+                      {c.name}
+                    </div>
+                    <div className="truncate text-[10px] text-zinc-500">
+                      {c.category}
+                    </div>
+                  </div>
+                </div>
               ))}
             </div>
-          </div>
+          </aside>
+        )}
 
-          <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5">
-            {filteredComponents.map((c) => (
-              <div
-                key={c.id}
-                draggable
-                onDragStart={(e) => {
-                  e.dataTransfer.setData("application/systemforge-component", c.id);
-                  e.dataTransfer.effectAllowed = "move";
-                }}
-                onClick={() => addComponentAt(c)}
-                title="Drag onto canvas or click to add"
-                className="flex items-center gap-2.5 rounded-lg border border-slate-800/80 bg-slate-900/60 p-2 hover:border-indigo-500/50 hover:bg-slate-800/70 transition cursor-grab active:cursor-grabbing"
-              >
-                <div
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md"
-                  style={{ backgroundColor: `${c.color}20`, color: c.color }}
-                >
-                  <ComponentIcon name={c.icon} className="h-3.5 w-3.5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-medium text-slate-200">
-                    {c.name}
-                  </div>
-                  <div className="truncate text-[10px] text-slate-500">
-                    {c.category}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </aside>
-
-        {/* Center: React Flow Canvas */}
-        <div
-          ref={canvasWrapperRef}
-          className="relative flex-1 min-w-0 bg-[#070b14]"
-          onDragOver={(e) => {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = "move";
-          }}
-          onDrop={onDrop}
-          onClick={() => setContextMenu(null)}
-        >
-          <ReactFlow
-            nodes={displayNodes}
-            edges={edges}
-            nodeTypes={STUDIO_NODE_TYPES}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            onInit={setRfInstance}
-            onNodeClick={(_, n) => {
-              setSelectedNodeId(n.id);
-              setSelectedEdgeId(null);
-              setRightTab("inspector");
+        {/* Center: React Flow Canvas + Bottom Run Console */}
+        <div className="flex-1 flex flex-col min-w-0 min-h-0">
+          <div
+            ref={canvasWrapperRef}
+            className="relative flex-1 min-h-0 bg-[#fafafa] dark:bg-[#09090b]"
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "move";
             }}
-            onEdgeClick={(_, e) => {
-              setSelectedEdgeId(e.id);
-              setSelectedNodeId(null);
-              setRightTab("inspector");
+            onDrop={onDrop}
+            onClick={() => {
+              setContextMenu(null);
+              setTemplatesOpen(false);
             }}
-            onNodeContextMenu={(ev, n) => {
-              ev.preventDefault();
-              setSelectedNodeId(n.id);
-              setContextMenu({ x: ev.clientX, y: ev.clientY, nodeId: n.id });
-            }}
-            selectionOnDrag
-            selectionMode={SelectionMode.Partial}
-            fitView
-            deleteKeyCode={["Backspace", "Delete"]}
           >
-            <Background
-              variant={BackgroundVariant.Dots}
-              gap={20}
-              size={1}
-              color="#1e293b"
-            />
-            <Controls />
-            <MiniMap zoomable pannable />
-          </ReactFlow>
-
-          {/* Floating Validation Pill */}
-          {validation && (
-            <button
-              onClick={() => setRightTab("validation")}
-              className="absolute top-3 left-3 z-10 flex items-center gap-2 rounded-full border border-slate-700/80 bg-slate-900/90 backdrop-blur px-3 py-1.5 text-xs shadow-lg hover:border-indigo-500/50 cursor-pointer"
+            <ReactFlow
+              nodes={displayNodes}
+              edges={displayEdges}
+              nodeTypes={STUDIO_NODE_TYPES}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={onConnect}
+              onInit={setRfInstance}
+              onNodeClick={(_, n) => {
+                setSelectedNodeId(n.id);
+                setSelectedEdgeId(null);
+                setRightOpen(true);
+                setRightTab("inspector");
+              }}
+              onEdgeClick={(_, e) => {
+                setSelectedEdgeId(e.id);
+                setSelectedNodeId(null);
+                setRightOpen(true);
+                setRightTab("inspector");
+              }}
+              onNodeContextMenu={(ev, n) => {
+                ev.preventDefault();
+                setSelectedNodeId(n.id);
+                setContextMenu({ x: ev.clientX, y: ev.clientY, nodeId: n.id });
+              }}
+              snapToGrid={snapToGrid}
+              snapGrid={[16, 16]}
+              panOnDrag={toolMode === "pan" ? true : [1, 2]}
+              selectionOnDrag={toolMode === "select"}
+              selectionMode={SelectionMode.Partial}
+              fitView
+              deleteKeyCode={["Backspace", "Delete"]}
             >
-              {validation.status === "HEALTHY" ? (
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-              ) : (
-                <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
-              )}
-              <span className="font-semibold text-white">
-                Score {validation.score}/100
-              </span>
-              <span className="text-slate-400">
-                • {validation.findings.length} insights
-              </span>
-            </button>
-          )}
-
-          {/* Context Menu */}
-          {contextMenu && (
-            <div
-              style={{ top: contextMenu.y, left: contextMenu.x }}
-              className="fixed z-50 w-44 rounded-lg border border-slate-700 bg-[#0d1424] p-1 shadow-2xl"
-            >
-              <button
-                onClick={() => {
-                  const target = nodes.find((n) => n.id === contextMenu.nodeId);
-                  if (target) {
-                    pushHistorySnapshot();
-                    setNodes((nds) => [
-                      ...nds,
-                      {
-                        ...target,
-                        id: `${target.id}-dup-${Date.now().toString(36).slice(-4)}`,
-                        position: { x: target.position.x + 50, y: target.position.y + 50 },
-                        selected: false,
-                      },
-                    ]);
+              {gridStyle !== "none" && (
+                <Background
+                  variant={
+                    gridStyle === "dots"
+                      ? BackgroundVariant.Dots
+                      : BackgroundVariant.Lines
                   }
-                  setContextMenu(null);
+                  gap={gridStyle === "dots" ? 20 : 32}
+                  size={gridStyle === "dots" ? 1.25 : 1}
+                  color={isDark ? "#27272a" : "#d4d4d8"}
+                />
+              )}
+              <Controls />
+              <MiniMap
+                zoomable
+                pannable
+                maskColor={
+                  isDark ? "rgba(9, 9, 11, 0.72)" : "rgba(244, 244, 245, 0.72)"
+                }
+                nodeColor={(n) => {
+                  const sim = (n.data as Record<string, unknown>)?.simMetric as
+                    | { health?: string }
+                    | undefined;
+                  if (sim?.health === "critical") return "#e11d48";
+                  if (sim?.health === "degraded") return "#f59e0b";
+                  if (sim?.health === "healthy") return "#10b981";
+                  return isDark ? "#3f3f46" : "#a1a1aa";
                 }}
-                className="block w-full rounded px-3 py-1.5 text-left text-xs text-slate-200 hover:bg-slate-800 cursor-pointer"
-              >
-                Duplicate Node
-              </button>
-              <button
-                onClick={() => {
-                  pushHistorySnapshot();
-                  setNodes((nds) => nds.filter((n) => n.id !== contextMenu.nodeId));
-                  setEdges((eds) =>
-                    eds.filter(
-                      (e) => e.source !== contextMenu.nodeId && e.target !== contextMenu.nodeId
-                    )
-                  );
-                  setContextMenu(null);
-                }}
-                className="block w-full rounded px-3 py-1.5 text-left text-xs text-rose-400 hover:bg-rose-500/10 cursor-pointer"
-              >
-                Delete Node
-              </button>
+              />
+            </ReactFlow>
+
+            {/* Floating Validation & Status Pill */}
+            <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
+              {validation && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRightOpen(true);
+                    setRightTab("validation");
+                  }}
+                  className="flex items-center gap-2 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-[#111114]/95 backdrop-blur px-3 py-1.5 text-xs shadow-sm hover:border-zinc-300 dark:hover:border-zinc-700 cursor-pointer"
+                >
+                  {validation.status === "HEALTHY" ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                  ) : (
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
+                  )}
+                  <span className="font-mono font-semibold text-zinc-950 dark:text-white">
+                    {validation.score}/100
+                  </span>
+                  <span className="text-zinc-500 dark:text-zinc-400">
+                    · {validation.findings.length} insights
+                  </span>
+                </button>
+              )}
+
+              {runResult && !consoleOpen && (
+                <button
+                  type="button"
+                  onClick={() => setConsoleOpen(true)}
+                  className="flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-[#111114]/95 px-3 py-1.5 font-mono text-[11px] font-medium text-zinc-700 dark:text-zinc-200 shadow-sm hover:border-zinc-300 cursor-pointer"
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      runResult.status === "HEALTHY"
+                        ? "bg-emerald-500"
+                        : runResult.status === "DEGRADED"
+                        ? "bg-amber-500"
+                        : "bg-rose-500"
+                    }`}
+                  />
+                  Show Console
+                </button>
+              )}
             </div>
+
+            {/* Multi-Select Alignment Floating Bar */}
+            {selectedCount >= 2 && (
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-0.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-[#111114]/95 backdrop-blur px-2 py-1 shadow-lg">
+                <span className="px-2 font-mono text-[10px] font-medium text-zinc-500">
+                  {selectedCount} selected
+                </span>
+                <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-800 mx-1" />
+                {[
+                  { axis: "left" as const, icon: <AlignStartVertical className="h-3.5 w-3.5" />, title: "Align Left" },
+                  { axis: "center-x" as const, icon: <AlignCenterVertical className="h-3.5 w-3.5" />, title: "Align Horizontal Center" },
+                  { axis: "right" as const, icon: <AlignEndVertical className="h-3.5 w-3.5" />, title: "Align Right" },
+                  { axis: "top" as const, icon: <AlignStartHorizontal className="h-3.5 w-3.5" />, title: "Align Top" },
+                  { axis: "center-y" as const, icon: <AlignCenterHorizontal className="h-3.5 w-3.5" />, title: "Align Vertical Middle" },
+                  { axis: "bottom" as const, icon: <AlignEndHorizontal className="h-3.5 w-3.5" />, title: "Align Bottom" },
+                ].map((btn) => (
+                  <button
+                    key={btn.axis}
+                    type="button"
+                    title={btn.title}
+                    onClick={() => {
+                      pushHistorySnapshot();
+                      setNodes((nds) => alignSelectedNodes(nds, btn.axis));
+                    }}
+                    className={iconBtnCls}
+                  >
+                    {btn.icon}
+                  </button>
+                ))}
+                {selectedCount >= 3 && (
+                  <>
+                    <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-800 mx-1" />
+                    <button
+                      type="button"
+                      title="Distribute Horizontally"
+                      onClick={() => {
+                        pushHistorySnapshot();
+                        setNodes((nds) => distributeSelectedNodes(nds, "horizontal"));
+                      }}
+                      className={iconBtnCls}
+                    >
+                      <AlignHorizontalSpaceAround className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      title="Distribute Vertically"
+                      onClick={() => {
+                        pushHistorySnapshot();
+                        setNodes((nds) => distributeSelectedNodes(nds, "vertical"));
+                      }}
+                      className={iconBtnCls}
+                    >
+                      <AlignVerticalSpaceAround className="h-3.5 w-3.5" />
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* Node Right-Click Context Menu */}
+            {contextMenu && (
+              <div
+                style={{ top: contextMenu.y, left: contextMenu.x }}
+                className="fixed z-50 w-44 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] p-1 shadow-xl"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = nodes.find((n) => n.id === contextMenu.nodeId);
+                    if (target) {
+                      pushHistorySnapshot();
+                      setNodes((nds) => [
+                        ...nds,
+                        {
+                          ...target,
+                          id: `${target.id}-dup-${Date.now().toString(36).slice(-4)}`,
+                          position: { x: target.position.x + 48, y: target.position.y + 48 },
+                          selected: false,
+                        },
+                      ]);
+                    }
+                    setContextMenu(null);
+                  }}
+                  className="block w-full rounded px-3 py-1.5 text-left text-xs text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                >
+                  Duplicate Node
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    pushHistorySnapshot();
+                    setNodes((nds) => nds.filter((n) => n.id !== contextMenu.nodeId));
+                    setEdges((eds) =>
+                      eds.filter(
+                        (e) =>
+                          e.source !== contextMenu.nodeId &&
+                          e.target !== contextMenu.nodeId
+                      )
+                    );
+                    setContextMenu(null);
+                  }}
+                  className="block w-full rounded px-3 py-1.5 text-left text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 cursor-pointer"
+                >
+                  Delete Node
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Collapsible Bottom Run Console */}
+          {consoleOpen && runResult && (
+            <RunConsole
+              result={runResult}
+              isRunning={isRunning}
+              loadProfile={loadProfile}
+              onChangeProfile={(p) => {
+                setLoadProfile(p);
+                executeRun(p);
+              }}
+              onRun={() => executeRun()}
+              onStop={stopRun}
+              onFocusNode={focusNodeOnCanvas}
+              onClose={() => setConsoleOpen(false)}
+            />
           )}
         </div>
 
         {/* Right: Inspector / Validation / Layers */}
-        <aside className="w-76 shrink-0 border-l border-slate-800 bg-[#0a101d] flex flex-col min-h-0">
-          <div className="grid grid-cols-3 border-b border-slate-800 text-[11px] font-medium">
-            {(["inspector", "validation", "layers"] as const).map((tab) => (
-              <button
-                key={tab}
-                onClick={() => setRightTab(tab)}
-                className={`py-2.5 capitalize cursor-pointer border-b-2 transition ${
-                  rightTab === tab
-                    ? "border-indigo-500 text-white bg-slate-900/50"
-                    : "border-transparent text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
-          </div>
+        {rightOpen && (
+          <aside className="w-76 shrink-0 border-l border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] flex flex-col min-h-0">
+            <div className="grid grid-cols-3 border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium">
+              {(["inspector", "validation", "layers"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setRightTab(tab)}
+                  className={`py-2.5 capitalize cursor-pointer border-b-2 transition-colors ${
+                    rightTab === tab
+                      ? "border-blue-600 dark:border-blue-500 text-zinc-950 dark:text-white bg-zinc-50/70 dark:bg-zinc-900/50"
+                      : "border-transparent text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
 
-          <div className="flex-1 overflow-y-auto p-3 space-y-4">
-            {rightTab === "inspector" && (
-              <>
-                {selectedNode ? (
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-white uppercase tracking-wide">
-                        Component Inspector
-                      </span>
-                      <button
-                        onClick={() => {
-                          pushHistorySnapshot();
-                          setNodes((nds) => nds.filter((n) => n.id !== selectedNode.id));
-                          setSelectedNodeId(null);
-                        }}
-                        className="text-rose-400 hover:text-rose-300 cursor-pointer"
-                        title="Remove component"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">Label</label>
-                      <input
-                        value={String(selectedNode.data?.label || "")}
-                        onChange={(e) => updateSelectedNodeData({ label: e.target.value })}
-                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">Layer</label>
-                      <select
-                        value={String(selectedNode.data?.layerId || "default")}
-                        onChange={(e) => updateSelectedNodeData({ layerId: e.target.value })}
-                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
-                      >
-                        {layers.map((l) => (
-                          <option key={l.id} value={l.id}>
-                            {l.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">
-                        Description / Notes
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={String(selectedNode.data?.description || "")}
-                        onChange={(e) =>
-                          updateSelectedNodeData({ description: e.target.value })
-                        }
-                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
-                      />
-                    </div>
-
-                    {/* Dynamic Technical Properties (Redis cacheStrategy, DB replication, etc.) */}
-                    {selectedCompDef?.inspectorFields?.map((field) => {
-                      const cfg = (selectedNode.data?.config || {}) as Record<string, unknown>;
-                      const val = cfg[field.key];
-                      return (
-                        <div key={field.key}>
-                          <label className="block text-[11px] text-slate-400 mb-1">
-                            {field.label}
-                          </label>
-                          {field.type === "select" ? (
-                            <select
-                              value={String(val ?? "")}
-                              onChange={(e) =>
-                                updateSelectedNodeConfig(field.key, e.target.value)
-                              }
-                              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
-                            >
-                              {field.options?.map((opt) => (
-                                <option key={opt} value={opt}>
-                                  {opt}
-                                </option>
-                              ))}
-                            </select>
-                          ) : field.type === "boolean" ? (
-                            <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={Boolean(val)}
-                                onChange={(e) =>
-                                  updateSelectedNodeConfig(field.key, e.target.checked)
-                                }
-                              />
-                              Enabled
-                            </label>
-                          ) : (
-                            <input
-                              type={field.type === "number" ? "number" : "text"}
-                              value={String(val ?? "")}
-                              onChange={(e) =>
-                                updateSelectedNodeConfig(
-                                  field.key,
-                                  field.type === "number"
-                                    ? Number(e.target.value)
-                                    : e.target.value
-                                )
-                              }
-                              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
-                            />
-                          )}
-                        </div>
-                      );
-                    })}
-
-                    {/* UML Fields / Methods Editor for LLD */}
-                    {selectedNode.type === "umlNode" && (
-                      <div className="space-y-2 border-t border-slate-800 pt-3">
-                        <div>
-                          <label className="block text-[11px] text-slate-400 mb-1">
-                            Attributes (one per line)
-                          </label>
-                          <textarea
-                            rows={3}
-                            value={
-                              Array.isArray(
-                                (selectedNode.data?.config as Record<string, unknown>)?.fields
-                              )
-                                ? (
-                                    (selectedNode.data?.config as Record<string, unknown>)
-                                      .fields as string[]
-                                  ).join("\n")
-                                : ""
-                            }
-                            onChange={(e) =>
-                              updateSelectedNodeConfig(
-                                "fields",
-                                e.target.value.split("\n")
-                              )
-                            }
-                            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-[11px] text-white"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] text-slate-400 mb-1">
-                            Methods (one per line)
-                          </label>
-                          <textarea
-                            rows={3}
-                            value={
-                              Array.isArray(
-                                (selectedNode.data?.config as Record<string, unknown>)?.methods
-                              )
-                                ? (
-                                    (selectedNode.data?.config as Record<string, unknown>)
-                                      .methods as string[]
-                                  ).join("\n")
-                                : ""
-                            }
-                            onChange={(e) =>
-                              updateSelectedNodeConfig(
-                                "methods",
-                                e.target.value.split("\n")
-                              )
-                            }
-                            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-[11px] text-white"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {selectedCompDef && (
-                      <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-2.5 text-[11px] text-slate-400 space-y-1">
-                        <div className="font-semibold text-slate-200">
-                          Engineering Guidance
-                        </div>
-                        <p>{selectedCompDef.documentation}</p>
-                      </div>
-                    )}
-                  </div>
-                ) : selectedEdge ? (
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-white uppercase">
-                        Connection Edge
-                      </span>
-                      <button
-                        onClick={() => {
-                          pushHistorySnapshot();
-                          setEdges((eds) => eds.filter((e) => e.id !== selectedEdge.id));
-                          setSelectedEdgeId(null);
-                        }}
-                        className="text-rose-400 hover:text-rose-300 cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">
-                        Protocol / Relationship Label
-                      </label>
-                      <input
-                        value={String(selectedEdge.label || "")}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setEdges((eds) =>
-                            eds.map((ed) =>
-                              ed.id === selectedEdge.id ? { ...ed, label: val } : ed
-                            )
-                          );
-                        }}
-                        className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
-                      />
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {(mode === "LLD"
-                        ? ["Inheritance", "Implements", "Composition", "Aggregation", "Association"]
-                        : ["HTTPS", "gRPC", "SQL", "RESP", "Kafka", "WebSocket"]
-                      ).map((preset) => (
+            <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+              {rightTab === "inspector" && (
+                <>
+                  {selectedNode ? (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
+                          Component Inspector
+                        </span>
                         <button
-                          key={preset}
-                          onClick={() =>
+                          type="button"
+                          onClick={() => {
+                            pushHistorySnapshot();
+                            setNodes((nds) => nds.filter((n) => n.id !== selectedNode.id));
+                            setSelectedNodeId(null);
+                          }}
+                          className="text-rose-600 dark:text-rose-400 hover:opacity-80 cursor-pointer"
+                          title="Remove component"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                          Label
+                        </label>
+                        <input
+                          value={String(selectedNode.data?.label || "")}
+                          onChange={(e) => updateSelectedNodeData({ label: e.target.value })}
+                          className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-950 dark:text-white focus:border-blue-500 focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                          Layer
+                        </label>
+                        <select
+                          value={String(selectedNode.data?.layerId || "default")}
+                          onChange={(e) => updateSelectedNodeData({ layerId: e.target.value })}
+                          className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-950 dark:text-white focus:border-blue-500 focus:outline-none"
+                        >
+                          {layers.map((l) => (
+                            <option key={l.id} value={l.id}>
+                              {l.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                          Notes
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={String(selectedNode.data?.description || "")}
+                          onChange={(e) =>
+                            updateSelectedNodeData({ description: e.target.value })
+                          }
+                          className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-950 dark:text-white focus:border-blue-500 focus:outline-none"
+                        />
+                      </div>
+
+                      {/* Dynamic Technical Properties */}
+                      {selectedCompDef?.inspectorFields?.map((field) => {
+                        const cfg = (selectedNode.data?.config || {}) as Record<string, unknown>;
+                        const val = cfg[field.key];
+                        return (
+                          <div key={field.key}>
+                            <label className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                              {field.label}
+                            </label>
+                            {field.type === "select" ? (
+                              <select
+                                value={String(val ?? "")}
+                                onChange={(e) =>
+                                  updateSelectedNodeConfig(field.key, e.target.value)
+                                }
+                                className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-950 dark:text-white focus:border-blue-500 focus:outline-none"
+                              >
+                                {field.options?.map((opt) => (
+                                  <option key={opt} value={opt}>
+                                    {opt}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : field.type === "boolean" ? (
+                              <label className="flex items-center gap-2 text-xs text-zinc-800 dark:text-zinc-200 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(val)}
+                                  onChange={(e) =>
+                                    updateSelectedNodeConfig(field.key, e.target.checked)
+                                  }
+                                />
+                                Enabled
+                              </label>
+                            ) : (
+                              <input
+                                type={field.type === "number" ? "number" : "text"}
+                                value={String(val ?? "")}
+                                onChange={(e) =>
+                                  updateSelectedNodeConfig(
+                                    field.key,
+                                    field.type === "number"
+                                      ? Number(e.target.value)
+                                      : e.target.value
+                                  )
+                                }
+                                className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-950 dark:text-white focus:border-blue-500 focus:outline-none"
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
+
+                      {/* UML Fields / Methods Editor */}
+                      {selectedNode.type === "umlNode" && (
+                        <div className="space-y-2 border-t border-zinc-200 dark:border-zinc-800 pt-3">
+                          <div>
+                            <label className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                              Attributes (one per line)
+                            </label>
+                            <textarea
+                              rows={3}
+                              value={
+                                Array.isArray(
+                                  (selectedNode.data?.config as Record<string, unknown>)?.fields
+                                )
+                                  ? (
+                                      (selectedNode.data?.config as Record<string, unknown>)
+                                        .fields as string[]
+                                    ).join("\n")
+                                  : ""
+                              }
+                              onChange={(e) =>
+                                updateSelectedNodeConfig("fields", e.target.value.split("\n"))
+                              }
+                              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 font-mono text-[11px] text-zinc-950 dark:text-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                              Methods (one per line)
+                            </label>
+                            <textarea
+                              rows={3}
+                              value={
+                                Array.isArray(
+                                  (selectedNode.data?.config as Record<string, unknown>)?.methods
+                                )
+                                  ? (
+                                      (selectedNode.data?.config as Record<string, unknown>)
+                                        .methods as string[]
+                                    ).join("\n")
+                                  : ""
+                              }
+                              onChange={(e) =>
+                                updateSelectedNodeConfig("methods", e.target.value.split("\n"))
+                              }
+                              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 font-mono text-[11px] text-zinc-950 dark:text-white"
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {selectedCompDef && (
+                        <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 p-2.5 text-[11px] text-zinc-600 dark:text-zinc-400 space-y-1">
+                          <div className="font-semibold text-zinc-900 dark:text-zinc-200">
+                            Engineering Guidance
+                          </div>
+                          <p>{selectedCompDef.documentation}</p>
+                        </div>
+                      )}
+                    </div>
+                  ) : selectedEdge ? (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
+                          Connection Edge
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            pushHistorySnapshot();
+                            setEdges((eds) => eds.filter((e) => e.id !== selectedEdge.id));
+                            setSelectedEdgeId(null);
+                          }}
+                          className="text-rose-600 dark:text-rose-400 hover:opacity-80 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                          Protocol / Relationship Label
+                        </label>
+                        <input
+                          value={String(selectedEdge.label || "")}
+                          onChange={(e) => {
+                            const val = e.target.value;
                             setEdges((eds) =>
                               eds.map((ed) =>
-                                ed.id === selectedEdge.id ? { ...ed, label: preset } : ed
+                                ed.id === selectedEdge.id ? { ...ed, label: val } : ed
+                              )
+                            );
+                          }}
+                          className="w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-950 dark:text-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1">
+                          Routing Style
+                        </label>
+                        <div className="grid grid-cols-3 gap-1">
+                          {[
+                            { id: "smoothstep", label: "Step" },
+                            { id: "default", label: "Bezier" },
+                            { id: "straight", label: "Straight" },
+                          ].map((style) => (
+                            <button
+                              key={style.id}
+                              type="button"
+                              onClick={() =>
+                                setEdges((eds) =>
+                                  eds.map((ed) =>
+                                    ed.id === selectedEdge.id
+                                      ? { ...ed, type: style.id }
+                                      : ed
+                                  )
+                                )
+                              }
+                              className={`rounded-md border px-2 py-1 text-[11px] font-medium cursor-pointer ${
+                                (selectedEdge.type || "default") === style.id
+                                  ? "border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
+                                  : "border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400"
+                              }`}
+                            >
+                              {style.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(selectedEdge.animated)}
+                          onChange={(e) =>
+                            setEdges((eds) =>
+                              eds.map((ed) =>
+                                ed.id === selectedEdge.id
+                                  ? { ...ed, animated: e.target.checked }
+                                  : ed
                               )
                             )
                           }
-                          className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] text-slate-300 hover:border-indigo-500 cursor-pointer"
-                        >
-                          {preset}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-xs text-slate-400 space-y-3">
-                    <p>
-                      Select any node or edge on the canvas to configure technical
-                      properties, replication, caching policies, or protocols.
-                    </p>
-                    <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-2 border-t border-slate-800">
-                      <input
-                        type="checkbox"
-                        checked={isPublic}
-                        onChange={(e) => {
-                          setIsPublic(e.target.checked);
-                          setSaveState("unsaved");
-                        }}
-                      />
-                      Share publicly in Community Gallery
-                    </label>
-                  </div>
-                )}
-              </>
-            )}
+                        />
+                        Animated signal flow
+                      </label>
 
-            {rightTab === "validation" && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-white">
-                    Deterministic Diagnostics
-                  </span>
-                  <Button size="sm" variant="ghost" onClick={runValidation}>
-                    Re-run
-                  </Button>
-                </div>
-                {validation ? (
-                  <>
-                    <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-lg font-bold text-white font-mono">
-                          {validation.score}/100
-                        </span>
-                        <Badge
-                          variant={
-                            validation.status === "HEALTHY"
-                              ? "success"
-                              : validation.status === "NEEDS_IMPROVEMENT"
-                              ? "warning"
-                              : "danger"
-                          }
-                        >
-                          {validation.status}
-                        </Badge>
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {(mode === "LLD"
+                          ? [
+                              "Inheritance",
+                              "Implements",
+                              "Composition",
+                              "Aggregation",
+                              "Association",
+                            ]
+                          : ["HTTPS", "gRPC", "SQL", "RESP", "Kafka", "WebSocket"]
+                        ).map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() =>
+                              setEdges((eds) =>
+                                eds.map((ed) =>
+                                  ed.id === selectedEdge.id ? { ...ed, label: preset } : ed
+                                )
+                              )
+                            }
+                            className="rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-2 py-1 font-mono text-[10px] text-zinc-700 dark:text-zinc-300 hover:border-blue-500 cursor-pointer"
+                          >
+                            {preset}
+                          </button>
+                        ))}
                       </div>
-                      <p className="mt-1.5 text-[11px] text-slate-400">
-                        {validation.summary}
+                    </div>
+                  ) : (
+                    <div className="text-xs text-zinc-500 dark:text-zinc-400 space-y-4">
+                      <p className="leading-relaxed">
+                        Select any node or edge to configure replicas, caching strategies,
+                        protocols, or routing. Press{" "}
+                        <kbd className="rounded border border-zinc-300 dark:border-zinc-700 px-1 py-0.5 font-mono text-[10px]">
+                          ⌘Enter
+                        </kbd>{" "}
+                        to run a live simulation.
                       </p>
-                    </div>
 
-                    <div className="space-y-2">
-                      {validation.findings.map((f) => (
-                        <div
-                          key={f.id}
-                          onClick={() => f.nodeId && setSelectedNodeId(f.nodeId)}
-                          className={`rounded-lg border p-2.5 text-xs cursor-pointer ${
-                            f.severity === "error"
-                              ? "border-rose-500/40 bg-rose-950/20"
-                              : f.severity === "warning"
-                              ? "border-amber-500/40 bg-amber-950/20"
-                              : "border-sky-500/30 bg-sky-950/15"
-                          }`}
-                        >
-                          <div className="font-semibold text-slate-100">{f.title}</div>
-                          <p className="mt-0.5 text-[11px] text-slate-300">{f.message}</p>
-                          <p className="mt-1 text-[11px] text-indigo-300">
-                            Fix: {f.recommendation}
-                          </p>
+                      <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 p-3 space-y-1.5 font-mono text-[11px]">
+                        <div className="flex justify-between">
+                          <span className="text-zinc-500">Nodes</span>
+                          <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                            {nodes.length}
+                          </span>
                         </div>
-                      ))}
-                    </div>
-                  </>
-                ) : (
-                  <p className="text-xs text-slate-500">
-                    Add components and click Validate to inspect reliability and scalability checks.
-                  </p>
-                )}
-              </div>
-            )}
+                        <div className="flex justify-between">
+                          <span className="text-zinc-500">Connections</span>
+                          <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                            {edges.length}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-zinc-500">Theme</span>
+                          <span className="font-semibold capitalize text-zinc-900 dark:text-zinc-100">
+                            {theme}
+                          </span>
+                        </div>
+                      </div>
 
-            {rightTab === "layers" && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                    <Layers className="h-3.5 w-3.5 text-indigo-400" />
-                    Architecture Layers
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      const id = `layer-${Date.now().toString(36).slice(-4)}`;
-                      setLayers((ls) => [
-                        ...ls,
-                        { id, name: `Layer ${ls.length + 1}`, visible: true },
-                      ]);
-                      setActiveLayerId(id);
-                    }}
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-                <div className="space-y-1.5">
-                  {layers.map((l) => (
-                    <div
-                      key={l.id}
-                      onClick={() => setActiveLayerId(l.id)}
-                      className={`flex items-center justify-between rounded-lg border px-2.5 py-2 text-xs cursor-pointer ${
-                        activeLayerId === l.id
-                          ? "border-indigo-500/50 bg-indigo-500/10 text-white"
-                          : "border-slate-800 bg-slate-900/50 text-slate-300"
-                      }`}
-                    >
-                      <span className="truncate">{l.name}</span>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setLayers((ls) =>
-                            ls.map((x) =>
-                              x.id === l.id ? { ...x, visible: !x.visible } : x
-                            )
-                          );
-                        }}
-                        className="text-slate-400 hover:text-white cursor-pointer"
-                      >
-                        {l.visible ? (
-                          <Eye className="h-3.5 w-3.5" />
-                        ) : (
-                          <EyeOff className="h-3.5 w-3.5" />
-                        )}
-                      </button>
+                      <label className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer pt-2 border-t border-zinc-200 dark:border-zinc-800">
+                        <input
+                          type="checkbox"
+                          checked={isPublic}
+                          onChange={(e) => {
+                            setIsPublic(e.target.checked);
+                            setSaveState("unsaved");
+                          }}
+                        />
+                        Share publicly in Community Gallery
+                      </label>
                     </div>
-                  ))}
+                  )}
+                </>
+              )}
+
+              {rightTab === "validation" && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
+                      Deterministic Rules
+                    </span>
+                    <button
+                      type="button"
+                      onClick={runValidation}
+                      className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                    >
+                      Re-run
+                    </button>
+                  </div>
+                  {validation ? (
+                    <>
+                      <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/70 p-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-lg font-bold text-zinc-950 dark:text-white font-mono">
+                            {validation.score}/100
+                          </span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                              validation.status === "HEALTHY"
+                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+                                : validation.status === "NEEDS_IMPROVEMENT"
+                                ? "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400"
+                                : "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400"
+                            }`}
+                          >
+                            {validation.status}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-[11px] text-zinc-600 dark:text-zinc-400">
+                          {validation.summary}
+                        </p>
+                      </div>
+
+                      <div className="space-y-2">
+                        {validation.findings.map((f) => (
+                          <div
+                            key={f.id}
+                            onClick={() => f.nodeId && focusNodeOnCanvas(f.nodeId)}
+                            className={`rounded-lg border p-2.5 text-xs cursor-pointer transition-colors ${
+                              f.severity === "error"
+                                ? "border-rose-200 bg-rose-50/70 dark:border-rose-500/35 dark:bg-rose-950/20"
+                                : f.severity === "warning"
+                                ? "border-amber-200 bg-amber-50/70 dark:border-amber-500/35 dark:bg-amber-950/20"
+                                : "border-blue-200 bg-blue-50/60 dark:border-blue-500/30 dark:bg-blue-950/20"
+                            }`}
+                          >
+                            <div className="font-semibold text-zinc-950 dark:text-zinc-100">
+                              {f.title}
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-zinc-600 dark:text-zinc-300">
+                              {f.message}
+                            </p>
+                            <p className="mt-1 text-[11px] font-medium text-blue-700 dark:text-blue-400">
+                              Fix: {f.recommendation}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-xs text-zinc-500">
+                      Add components and click Run to inspect reliability and scalability rules.
+                    </p>
+                  )}
                 </div>
-              </div>
-            )}
-          </div>
-        </aside>
+              )}
+
+              {rightTab === "layers" && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[11px] font-semibold text-zinc-500 uppercase tracking-wider flex items-center gap-1.5">
+                      <Layers className="h-3.5 w-3.5" />
+                      Layers
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const id = `layer-${Date.now().toString(36).slice(-4)}`;
+                        setLayers((ls) => [
+                          ...ls,
+                          { id, name: `Layer ${ls.length + 1}`, visible: true },
+                        ]);
+                        setActiveLayerId(id);
+                      }}
+                      className={iconBtnCls}
+                      title="Add Layer"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <div className="space-y-1.5">
+                    {layers.map((l) => (
+                      <div
+                        key={l.id}
+                        onClick={() => setActiveLayerId(l.id)}
+                        className={`flex items-center justify-between rounded-lg border px-2.5 py-2 text-xs cursor-pointer transition-colors ${
+                          activeLayerId === l.id
+                            ? "border-blue-500 bg-blue-50/70 text-zinc-950 dark:bg-blue-500/10 dark:text-white"
+                            : "border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 text-zinc-700 dark:text-zinc-300"
+                        }`}
+                      >
+                        <span className="truncate font-medium">{l.name}</span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setLayers((ls) =>
+                              ls.map((x) =>
+                                x.id === l.id ? { ...x, visible: !x.visible } : x
+                              )
+                            );
+                          }}
+                          className="text-zinc-500 hover:text-zinc-950 dark:hover:text-white cursor-pointer"
+                        >
+                          {l.visible ? (
+                            <Eye className="h-3.5 w-3.5" />
+                          ) : (
+                            <EyeOff className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </aside>
+        )}
       </div>
 
-      {/* AI / Deterministic Architecture Review Modal */}
+      {/* ================= AI / DETERMINISTIC REVIEW MODAL ================= */}
       {reviewOpen && aiReview && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <Card className="w-full max-w-3xl max-h-[85vh] overflow-y-auto p-6 space-y-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-3xl max-h-[85vh] overflow-y-auto rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] p-6 space-y-5 shadow-2xl">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2">
-                  <Badge variant="purple">{aiReview.providerMode}</Badge>
-                  <span className="text-xs text-slate-400">{aiReview.modelUsed}</span>
+                  <span className="rounded bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 font-mono text-[10px] font-semibold text-zinc-700 dark:text-zinc-200">
+                    {aiReview.providerMode}
+                  </span>
+                  <span className="text-xs text-zinc-500">{aiReview.modelUsed}</span>
                 </div>
-                <h3 className="mt-2 text-xl font-bold text-white">
+                <h3 className="mt-2 text-xl font-semibold text-zinc-950 dark:text-white">
                   Architecture Review Report ({aiReview.score}/100)
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setReviewOpen(false)}
-                className="text-slate-400 hover:text-white cursor-pointer"
+                className="text-zinc-400 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <p className="text-sm text-slate-300 bg-slate-900/70 rounded-lg p-3 border border-slate-800">
+            <p className="text-sm text-zinc-700 dark:text-zinc-300 bg-zinc-50 dark:bg-zinc-900/70 rounded-xl p-3.5 border border-zinc-200 dark:border-zinc-800">
               {aiReview.overallAssessment}
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
               {[
-                { title: "Strengths", items: aiReview.strengths, color: "text-emerald-300" },
-                { title: "Weaknesses", items: aiReview.weaknesses, color: "text-rose-300" },
-                { title: "Scalability Concerns", items: aiReview.scalabilityConcerns, color: "text-amber-300" },
-                { title: "Availability Concerns", items: aiReview.availabilityConcerns, color: "text-amber-300" },
-                { title: "Consistency & Security", items: [...aiReview.consistencyConcerns, ...aiReview.securityConcerns], color: "text-sky-300" },
-                { title: "Recommended Improvements", items: aiReview.recommendedImprovements, color: "text-indigo-300" },
-                { title: "Cost Optimization", items: aiReview.costOptimization, color: "text-cyan-300" },
-                { title: "Interview Follow-Up Questions", items: aiReview.followUpQuestions, color: "text-purple-300" },
+                { title: "Strengths", items: aiReview.strengths, color: "text-emerald-700 dark:text-emerald-400" },
+                { title: "Weaknesses", items: aiReview.weaknesses, color: "text-rose-700 dark:text-rose-400" },
+                { title: "Scalability Concerns", items: aiReview.scalabilityConcerns, color: "text-amber-700 dark:text-amber-400" },
+                { title: "Availability Concerns", items: aiReview.availabilityConcerns, color: "text-amber-700 dark:text-amber-400" },
+                { title: "Consistency & Security", items: [...aiReview.consistencyConcerns, ...aiReview.securityConcerns], color: "text-blue-700 dark:text-blue-400" },
+                { title: "Recommended Improvements", items: aiReview.recommendedImprovements, color: "text-zinc-950 dark:text-zinc-100" },
+                { title: "Cost Optimization", items: aiReview.costOptimization, color: "text-teal-700 dark:text-teal-400" },
+                { title: "Interview Follow-Up Questions", items: aiReview.followUpQuestions, color: "text-zinc-950 dark:text-zinc-100" },
               ].map((sec) => (
-                <div key={sec.title} className="rounded-lg border border-slate-800 bg-slate-900/50 p-3">
+                <div
+                  key={sec.title}
+                  className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 p-3.5"
+                >
                   <h4 className={`font-semibold mb-1.5 ${sec.color}`}>{sec.title}</h4>
-                  <ul className="space-y-1 text-slate-300 list-disc pl-4">
+                  <ul className="space-y-1 text-zinc-600 dark:text-zinc-300 list-disc pl-4">
                     {(sec.items || []).map((it, idx) => (
                       <li key={idx}>{it}</li>
                     ))}
@@ -1383,48 +2120,96 @@ export function ArchitectureStudio({
                 </div>
               ))}
             </div>
-          </Card>
+          </div>
         </div>
       )}
 
-      {/* Version History Modal */}
+      {/* ================= VERSION HISTORY MODAL ================= */}
       {versionsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <Card className="w-full max-w-md p-5 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <History className="h-4 w-4 text-indigo-400" />
-                Architecture Version History
+              <h3 className="text-base font-semibold text-zinc-950 dark:text-white flex items-center gap-2">
+                <History className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                Version History
               </h3>
-              <button onClick={() => setVersionsOpen(false)} className="text-slate-400 hover:text-white cursor-pointer">
+              <button
+                type="button"
+                onClick={() => setVersionsOpen(false)}
+                className="text-zinc-400 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
+              >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="space-y-2 max-h-80 overflow-y-auto">
               {versions.length === 0 ? (
-                <p className="text-xs text-slate-400">No snapshots saved yet.</p>
+                <p className="text-xs text-zinc-500">No snapshots saved yet.</p>
               ) : (
                 versions.map((v) => (
                   <div
                     key={v.id}
-                    className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/70 px-3 py-2 text-xs"
+                    className="flex items-center justify-between rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/70 px-3 py-2 text-xs"
                   >
                     <div>
-                      <div className="font-semibold text-white">
+                      <div className="font-semibold text-zinc-950 dark:text-white">
                         v{v.versionNumber} — {v.label}
                       </div>
-                      <div className="text-[10px] text-slate-500">
+                      <div className="text-[10px] text-zinc-500">
                         {new Date(v.createdAt).toLocaleString()}
                       </div>
                     </div>
-                    <Button size="sm" variant="secondary" onClick={() => restoreVersion(v.id)}>
+                    <button
+                      type="button"
+                      onClick={() => restoreVersion(v.id)}
+                      className={subtleBtnCls}
+                    >
                       Restore
-                    </Button>
+                    </button>
                   </div>
                 ))
               )}
             </div>
-          </Card>
+          </div>
+        </div>
+      )}
+
+      {/* ================= KEYBOARD SHORTCUTS MODAL ================= */}
+      {shortcutsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-zinc-950 dark:text-white flex items-center gap-2">
+                <Keyboard className="h-4 w-4" />
+                Studio Shortcuts
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(false)}
+                className="text-zinc-400 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="divide-y divide-zinc-100 dark:divide-zinc-800 text-xs">
+              {[
+                { key: "⌘ / Ctrl + Enter", desc: "Run / Stop live simulation" },
+                { key: "V / H", desc: "Switch between Select and Pan Hand tool" },
+                { key: "⌘ / Ctrl + Z", desc: "Undo last change" },
+                { key: "⌘ / Ctrl + ⇧ + Z", desc: "Redo change" },
+                { key: "⌘ / Ctrl + C / V", desc: "Copy & paste selected components" },
+                { key: "⌘ / Ctrl + \\", desc: "Toggle Focus Mode (hide sidebars)" },
+                { key: "Delete / Backspace", desc: "Remove selected node or edge" },
+                { key: "?", desc: "Toggle this shortcuts panel" },
+              ].map((s) => (
+                <div key={s.key} className="flex items-center justify-between py-2">
+                  <span className="text-zinc-600 dark:text-zinc-400">{s.desc}</span>
+                  <kbd className="rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-800 dark:text-zinc-200">
+                    {s.key}
+                  </kbd>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
     </div>

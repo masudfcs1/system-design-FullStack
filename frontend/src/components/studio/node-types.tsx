@@ -10,6 +10,7 @@ import {
   Box,
   Boxes,
   BoxSelect,
+  CheckCircle2,
   Cloud,
   CloudCog,
   CloudLightning,
@@ -48,6 +49,7 @@ import {
   Waves,
   Zap,
 } from "lucide-react";
+import type { NodeSimMetric } from "./simulation-engine";
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   MonitorSmartphone,
@@ -110,10 +112,11 @@ export function SystemNode({ data, selected }: NodeProps) {
   const label = String(d.label || "Component");
   const componentType = String(d.componentType || "app-server");
   const icon = String(d.icon || "Cpu");
-  const color = String(d.color || "#6366f1");
+  const color = String(d.color || "#2563eb");
   const config = (d.config || {}) as Record<string, unknown>;
   const warningCount = Number(d.warningCount || 0);
   const errorCount = Number(d.errorCount || 0);
+  const simMetric = d.simMetric as NodeSimMetric | undefined;
 
   const replicas = config.replicas ? `${config.replicas}x` : null;
   const strategy =
@@ -123,47 +126,58 @@ export function SystemNode({ data, selected }: NodeProps) {
       ? config.routingPolicy
       : null;
 
+  const simBorder =
+    simMetric?.health === "critical"
+      ? "border-rose-500 ring-2 ring-rose-500/25"
+      : simMetric?.health === "degraded"
+      ? "border-amber-500 ring-2 ring-amber-500/20"
+      : simMetric?.health === "healthy"
+      ? "border-emerald-500/60 dark:border-emerald-500/50"
+      : null;
+
   return (
     <div
-      className={`min-w-[168px] max-w-[230px] rounded-xl border bg-[#0d1526]/95 px-3 py-2.5 shadow-xl transition-all ${
+      className={`min-w-[176px] max-w-[240px] rounded-xl border bg-white dark:bg-[#141418] px-3 py-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.05),0_6px_16px_-10px_rgba(0,0,0,0.14)] dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.7)] transition-all ${
         selected
-          ? "border-indigo-400 ring-2 ring-indigo-500/35"
+          ? "border-blue-600 dark:border-blue-400 ring-2 ring-blue-500/25"
+          : simBorder
+          ? simBorder
           : errorCount > 0
-          ? "border-rose-500/70"
+          ? "border-rose-400 dark:border-rose-500/70"
           : warningCount > 0
-          ? "border-amber-500/60"
-          : "border-slate-700/80 hover:border-slate-500"
+          ? "border-amber-400 dark:border-amber-500/60"
+          : "border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700"
       }`}
     >
       <NodeResizer
         isVisible={Boolean(selected)}
-        minWidth={155}
+        minWidth={160}
         minHeight={64}
-        lineClassName="!border-indigo-400"
-        handleClassName="!bg-indigo-400 !w-2 !h-2"
+        lineClassName="!border-blue-500"
+        handleClassName="!bg-blue-500 !w-2 !h-2"
       />
       <Handle
         type="target"
         position={Position.Left}
-        className="!w-2.5 !h-2.5 !bg-indigo-400 !border-2 !border-[#0d1526]"
+        className="!w-2.5 !h-2.5 !bg-blue-600 dark:!bg-blue-400 !border-2 !border-white dark:!border-[#141418]"
       />
       <Handle
         type="target"
         position={Position.Top}
         id="top"
-        className="!w-2 !h-2 !bg-slate-500 !border !border-[#0d1526]"
+        className="!w-2 !h-2 !bg-zinc-400 dark:!bg-zinc-500 !border !border-white dark:!border-[#141418]"
       />
 
       <div className="flex items-start gap-2.5">
         <div
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10"
-          style={{ backgroundColor: `${color}22`, color }}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-black/[0.06] dark:border-white/[0.08]"
+          style={{ backgroundColor: `${color}18`, color }}
         >
           <ComponentIcon name={icon} className="h-4 w-4" />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-1">
-            <span className="truncate text-xs font-semibold text-slate-100">
+            <span className="truncate text-xs font-semibold text-zinc-950 dark:text-zinc-100">
               {label}
             </span>
             {(errorCount > 0 || warningCount > 0) && (
@@ -171,8 +185,8 @@ export function SystemNode({ data, selected }: NodeProps) {
                 title={`${errorCount} errors, ${warningCount} warnings`}
                 className={`flex items-center gap-0.5 rounded px-1 py-0.5 text-[9px] font-bold ${
                   errorCount > 0
-                    ? "bg-rose-500/20 text-rose-300"
-                    : "bg-amber-500/20 text-amber-300"
+                    ? "bg-rose-50 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300"
+                    : "bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
                 }`}
               >
                 <AlertTriangle className="h-2.5 w-2.5" />
@@ -180,32 +194,74 @@ export function SystemNode({ data, selected }: NodeProps) {
               </span>
             )}
           </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-slate-400">
+          <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-zinc-500 dark:text-zinc-400">
             <span className="font-mono uppercase">{componentType}</span>
             {replicas && (
-              <span className="rounded bg-slate-800 px-1 text-indigo-300 font-mono">
+              <span className="rounded bg-zinc-100 dark:bg-zinc-800 px-1 text-zinc-700 dark:text-zinc-300 font-mono font-medium">
                 {replicas}
               </span>
             )}
           </div>
-          {strategy && (
-            <div className="mt-1 truncate text-[10px] text-slate-400">
+          {strategy && !simMetric && (
+            <div className="mt-1 truncate text-[10px] text-zinc-500 dark:text-zinc-400">
               {strategy}
             </div>
           )}
         </div>
       </div>
 
+      {/* Live Run Telemetry Strip */}
+      {simMetric && (
+        <div className="mt-2.5 pt-2 border-t border-zinc-100 dark:border-zinc-800/90 space-y-1">
+          <div className="flex items-center justify-between font-mono text-[10px] tabular-nums">
+            <span className="text-zinc-600 dark:text-zinc-400">
+              {simMetric.health === "idle"
+                ? "IDLE"
+                : `${simMetric.rps >= 1000 ? (simMetric.rps / 1000).toFixed(1) + "k" : simMetric.rps}/s`}
+            </span>
+            <span
+              className={`font-semibold ${
+                simMetric.health === "critical"
+                  ? "text-rose-600 dark:text-rose-400"
+                  : simMetric.health === "degraded"
+                  ? "text-amber-600 dark:text-amber-400"
+                  : simMetric.health === "idle"
+                  ? "text-zinc-400 dark:text-zinc-500"
+                  : "text-emerald-600 dark:text-emerald-400"
+              }`}
+            >
+              {simMetric.health === "idle"
+                ? "0%"
+                : `${simMetric.latencyMs}ms · ${simMetric.utilizationPct}%`}
+            </span>
+          </div>
+          <div className="h-1 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${
+                simMetric.health === "critical"
+                  ? "bg-rose-500"
+                  : simMetric.health === "degraded"
+                  ? "bg-amber-500"
+                  : simMetric.health === "idle"
+                  ? "bg-zinc-300 dark:bg-zinc-700"
+                  : "bg-emerald-500"
+              }`}
+              style={{ width: `${Math.min(100, simMetric.utilizationPct)}%` }}
+            />
+          </div>
+        </div>
+      )}
+
       <Handle
         type="source"
         position={Position.Right}
-        className="!w-2.5 !h-2.5 !bg-cyan-400 !border-2 !border-[#0d1526]"
+        className="!w-2.5 !h-2.5 !bg-emerald-500 dark:!bg-emerald-400 !border-2 !border-white dark:!border-[#141418]"
       />
       <Handle
         type="source"
         position={Position.Bottom}
         id="bottom"
-        className="!w-2 !h-2 !bg-slate-500 !border !border-[#0d1526]"
+        className="!w-2 !h-2 !bg-zinc-400 dark:!bg-zinc-500 !border !border-white dark:!border-[#141418]"
       />
     </div>
   );
@@ -216,45 +272,74 @@ export function UmlNode({ data, selected }: NodeProps) {
   const label = String(d.label || "ClassName");
   const config = (d.config || {}) as Record<string, unknown>;
   const stereotype = String(config.stereotype || "class");
-  const fields = Array.isArray(config.fields) ? (config.fields as string[]) : ["- id: string"];
-  const methods = Array.isArray(config.methods) ? (config.methods as string[]) : ["+ execute(): void"];
+  const fields = Array.isArray(config.fields)
+    ? (config.fields as string[])
+    : ["- id: string"];
+  const methods = Array.isArray(config.methods)
+    ? (config.methods as string[])
+    : ["+ execute(): void"];
+  const simMetric = d.simMetric as NodeSimMetric | undefined;
 
   const accent =
-    stereotype === "interface"
-      ? "border-purple-500/60"
+    simMetric?.health === "critical"
+      ? "border-rose-500 ring-2 ring-rose-500/20"
+      : simMetric?.health === "degraded"
+      ? "border-amber-500 ring-2 ring-amber-500/20"
+      : stereotype === "interface"
+      ? "border-blue-300 dark:border-blue-500/50"
       : stereotype === "abstract"
-      ? "border-pink-500/60"
-      : "border-indigo-500/50";
+      ? "border-amber-300 dark:border-amber-500/50"
+      : "border-zinc-200 dark:border-zinc-800";
 
   return (
     <div
-      className={`min-w-[200px] rounded-xl border bg-[#0d1526] shadow-xl overflow-hidden ${
-        selected ? "ring-2 ring-indigo-400 border-indigo-400" : accent
+      className={`min-w-[205px] rounded-xl border bg-white dark:bg-[#141418] shadow-[0_2px_10px_-4px_rgba(0,0,0,0.1)] dark:shadow-xl overflow-hidden ${
+        selected
+          ? "ring-2 ring-blue-500/30 border-blue-600 dark:border-blue-400"
+          : accent
       }`}
     >
       <Handle
         type="target"
         position={Position.Left}
-        className="!w-2.5 !h-2.5 !bg-purple-400 !border-2 !border-[#0d1526]"
+        className="!w-2.5 !h-2.5 !bg-blue-600 dark:!bg-blue-400 !border-2 !border-white dark:!border-[#141418]"
       />
       <Handle
         type="target"
         position={Position.Top}
         id="top"
-        className="!w-2.5 !h-2.5 !bg-purple-400 !border-2 !border-[#0d1526]"
+        className="!w-2.5 !h-2.5 !bg-blue-600 dark:!bg-blue-400 !border-2 !border-white dark:!border-[#141418]"
       />
 
-      <div className="border-b border-slate-800 bg-slate-900/90 px-3 py-2 text-center">
-        <div className="text-[10px] font-mono text-purple-300">
-          &lt;&lt;{stereotype}&gt;&gt;
+      <div className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/90 px-3 py-2 text-center relative">
+        <div className="text-[10px] font-mono text-blue-600 dark:text-blue-400">
+          &laquo;{stereotype}&raquo;
         </div>
-        <div className="text-xs font-bold text-white">{label}</div>
+        <div className="text-xs font-bold text-zinc-950 dark:text-white">
+          {label}
+        </div>
+        {simMetric && (
+          <span className="absolute right-2 top-2">
+            {simMetric.health === "healthy" ? (
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+            ) : (
+              <AlertTriangle
+                className={`h-3.5 w-3.5 ${
+                  simMetric.health === "critical" ? "text-rose-500" : "text-amber-500"
+                }`}
+              />
+            )}
+          </span>
+        )}
       </div>
 
       {fields.length > 0 && (
-        <div className="border-b border-slate-800 px-3 py-1.5 space-y-0.5">
+        <div className="border-b border-zinc-100 dark:border-zinc-800 px-3 py-1.5 space-y-0.5">
           {fields.map((f, i) => (
-            <div key={i} className="font-mono text-[10px] text-slate-300">
+            <div
+              key={i}
+              className="font-mono text-[10px] text-zinc-600 dark:text-zinc-300"
+            >
               {f}
             </div>
           ))}
@@ -263,7 +348,10 @@ export function UmlNode({ data, selected }: NodeProps) {
 
       <div className="px-3 py-1.5 space-y-0.5">
         {methods.map((m, i) => (
-          <div key={i} className="font-mono text-[10px] text-cyan-300">
+          <div
+            key={i}
+            className="font-mono text-[10px] text-blue-700 dark:text-blue-300"
+          >
             {m}
           </div>
         ))}
@@ -272,13 +360,13 @@ export function UmlNode({ data, selected }: NodeProps) {
       <Handle
         type="source"
         position={Position.Right}
-        className="!w-2.5 !h-2.5 !bg-cyan-400 !border-2 !border-[#0d1526]"
+        className="!w-2.5 !h-2.5 !bg-emerald-500 dark:!bg-emerald-400 !border-2 !border-white dark:!border-[#141418]"
       />
       <Handle
         type="source"
         position={Position.Bottom}
         id="bottom"
-        className="!w-2.5 !h-2.5 !bg-cyan-400 !border-2 !border-[#0d1526]"
+        className="!w-2.5 !h-2.5 !bg-emerald-500 dark:!bg-emerald-400 !border-2 !border-white dark:!border-[#141418]"
       />
     </div>
   );
@@ -287,19 +375,25 @@ export function UmlNode({ data, selected }: NodeProps) {
 export function AnnotationNode({ data, selected }: NodeProps) {
   const d = (data || {}) as Record<string, unknown>;
   const label = String(d.label || "Architecture Note");
-  const text = String(d.description || "Double-click or use Inspector to edit annotation.");
+  const text = String(
+    d.description || "Use the Inspector to document trade-offs or SLA targets."
+  );
   return (
     <div
-      className={`min-w-[180px] max-w-[260px] rounded-xl border bg-amber-500/10 p-3 text-amber-100 shadow-lg ${
-        selected ? "border-amber-300 ring-2 ring-amber-400/30" : "border-amber-500/30"
+      className={`min-w-[180px] max-w-[260px] rounded-xl border bg-amber-50/90 dark:bg-amber-500/10 p-3 text-amber-950 dark:text-amber-100 shadow-sm ${
+        selected
+          ? "border-amber-500 ring-2 ring-amber-400/30"
+          : "border-amber-300/80 dark:border-amber-500/30"
       }`}
     >
       <NodeResizer isVisible={Boolean(selected)} minWidth={150} minHeight={70} />
-      <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+      <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
         <StickyNote className="h-3.5 w-3.5" />
         {label}
       </div>
-      <p className="mt-1 text-[11px] text-amber-100/85 whitespace-pre-wrap">{text}</p>
+      <p className="mt-1 text-[11px] text-amber-900/80 dark:text-amber-100/85 whitespace-pre-wrap">
+        {text}
+      </p>
     </div>
   );
 }
@@ -309,12 +403,14 @@ export function GroupNode({ data, selected }: NodeProps) {
   const label = String(d.label || "VPC / Service Boundary");
   return (
     <div
-      className={`h-full w-full min-w-[260px] min-h-[180px] rounded-2xl border-2 border-dashed bg-indigo-500/[0.03] p-3 ${
-        selected ? "border-indigo-400" : "border-slate-700"
+      className={`h-full w-full min-w-[260px] min-h-[180px] rounded-2xl border-2 border-dashed bg-zinc-900/[0.02] dark:bg-white/[0.02] p-3 ${
+        selected
+          ? "border-blue-500"
+          : "border-zinc-300 dark:border-zinc-700"
       }`}
     >
       <NodeResizer isVisible={Boolean(selected)} minWidth={220} minHeight={160} />
-      <span className="rounded bg-slate-900/90 px-2 py-0.5 text-[11px] font-mono text-indigo-300 border border-slate-800">
+      <span className="rounded bg-white dark:bg-zinc-900 px-2 py-0.5 text-[11px] font-mono text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-800 shadow-2xs">
         {label}
       </span>
     </div>
