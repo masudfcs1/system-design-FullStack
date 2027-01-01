@@ -245,4 +245,259 @@ export const STUDIO_TEMPLATES: StudioTemplate[] = [
       { id: "le-3", source: "lld-sw", target: "lld-iface", label: "Implements", type: "smoothstep" },
     ],
   },
+  {
+    id: "lld-parking-lot",
+    mode: "LLD",
+    name: "Parking Lot System",
+    category: "Classic Interview",
+    description: "Multi-floor parking lot using Strategy pricing, Spot allocation, and VehicleType enum.",
+    nodes: [
+      {
+        id: "pl-lot",
+        type: "umlNode",
+        position: { x: 48, y: 120 },
+        data: {
+          componentType: "uml-service",
+          label: "ParkingLot",
+          config: {
+            stereotype: "service",
+            fields: ["- floors: ParkingFloor[]", "- feeStrategy: FeeStrategy"],
+            methods: ["+ parkVehicle(v: Vehicle): Ticket", "+ exitVehicle(ticketId: string): number"],
+          },
+        },
+      },
+      {
+        id: "pl-floor",
+        type: "umlNode",
+        position: { x: 368, y: 40 },
+        data: {
+          componentType: "uml-class",
+          label: "ParkingFloor",
+          config: {
+            stereotype: "class",
+            fields: ["- floorNumber: int", "- spots: ParkingSpot[]"],
+            methods: ["+ findAvailableSpot(type: VehicleType): ParkingSpot"],
+          },
+        },
+      },
+      {
+        id: "pl-spot",
+        type: "umlNode",
+        position: { x: 688, y: 40 },
+        data: {
+          componentType: "uml-class",
+          label: "ParkingSpot",
+          config: {
+            stereotype: "class",
+            fields: ["- spotId: string", "- spotType: VehicleType", "- occupied: boolean"],
+            methods: ["+ assignVehicle(v: Vehicle): boolean", "+ release(): void"],
+          },
+        },
+      },
+      {
+        id: "pl-fee",
+        type: "umlNode",
+        position: { x: 368, y: 240 },
+        data: {
+          componentType: "uml-interface",
+          label: "FeeStrategy",
+          config: {
+            stereotype: "interface",
+            fields: [],
+            methods: ["+ calculate(durationMins: int, type: VehicleType): number"],
+          },
+        },
+      },
+      {
+        id: "pl-hourly",
+        type: "umlNode",
+        position: { x: 688, y: 240 },
+        data: {
+          componentType: "uml-class",
+          label: "HourlyFeeStrategy",
+          config: {
+            stereotype: "class",
+            fields: ["- baseRatePerHour: number"],
+            methods: ["+ calculate(durationMins: int, type: VehicleType): number"],
+          },
+        },
+      },
+      {
+        id: "pl-enum",
+        type: "umlNode",
+        position: { x: 48, y: 320 },
+        data: {
+          componentType: "uml-enum",
+          label: "VehicleType",
+          config: {
+            stereotype: "enum",
+            fields: ["MOTORCYCLE", "COMPACT", "LARGE", "ELECTRIC"],
+            methods: [],
+          },
+        },
+      },
+    ],
+    edges: [
+      { id: "ple-1", source: "pl-lot", target: "pl-floor", label: "Composition", type: "smoothstep" },
+      { id: "ple-2", source: "pl-floor", target: "pl-spot", label: "Composition", type: "smoothstep" },
+      { id: "ple-3", source: "pl-lot", target: "pl-fee", label: "Uses", type: "smoothstep" },
+      { id: "ple-4", source: "pl-hourly", target: "pl-fee", label: "Implements", type: "smoothstep" },
+      { id: "ple-5", source: "pl-spot", target: "pl-enum", label: "Association", type: "smoothstep" },
+    ],
+  },
+  {
+    id: "lld-elevator-state",
+    mode: "LLD",
+    name: "Elevator State Machine",
+    category: "Behavioral",
+    description: "State pattern for ElevatorCar transitions paired with an ElevatorDispatcher.",
+    nodes: [
+      {
+        id: "el-disp",
+        type: "umlNode",
+        position: { x: 48, y: 128 },
+        data: {
+          componentType: "uml-controller",
+          label: "ElevatorDispatcher",
+          config: {
+            stereotype: "controller",
+            fields: ["- cars: ElevatorCar[]"],
+            methods: ["+ requestFloor(floor: int, dir: Direction): void"],
+          },
+        },
+      },
+      {
+        id: "el-car",
+        type: "umlNode",
+        position: { x: 368, y: 128 },
+        data: {
+          componentType: "uml-class",
+          label: "ElevatorCar",
+          config: {
+            stereotype: "class",
+            fields: ["- currentFloor: int", "- state: ElevatorState"],
+            methods: ["+ step(): void", "+ setState(next: ElevatorState): void"],
+          },
+        },
+      },
+      {
+        id: "el-state",
+        type: "umlNode",
+        position: { x: 688, y: 128 },
+        data: {
+          componentType: "uml-interface",
+          label: "ElevatorState",
+          config: {
+            stereotype: "interface",
+            fields: [],
+            methods: ["+ handleRequest(car: ElevatorCar, floor: int): void"],
+          },
+        },
+      },
+      {
+        id: "el-idle",
+        type: "umlNode",
+        position: { x: 992, y: 48 },
+        data: {
+          componentType: "uml-class",
+          label: "IdleState",
+          config: {
+            stereotype: "class",
+            fields: [],
+            methods: ["+ handleRequest(car: ElevatorCar, floor: int): void"],
+          },
+        },
+      },
+      {
+        id: "el-moving",
+        type: "umlNode",
+        position: { x: 992, y: 208 },
+        data: {
+          componentType: "uml-class",
+          label: "MovingState",
+          config: {
+            stereotype: "class",
+            fields: ["- direction: Direction"],
+            methods: ["+ handleRequest(car: ElevatorCar, floor: int): void"],
+          },
+        },
+      },
+    ],
+    edges: [
+      { id: "ele-1", source: "el-disp", target: "el-car", label: "Aggregation", type: "smoothstep" },
+      { id: "ele-2", source: "el-car", target: "el-state", label: "Uses", type: "smoothstep" },
+      { id: "ele-3", source: "el-idle", target: "el-state", label: "Implements", type: "smoothstep" },
+      { id: "ele-4", source: "el-moving", target: "el-state", label: "Implements", type: "smoothstep" },
+    ],
+  },
+  {
+    id: "lld-event-bus",
+    mode: "LLD",
+    name: "Event Bus (Observer)",
+    category: "Behavioral",
+    description: "Decoupled pub/sub EventBus dispatching DomainEvents to concrete listeners.",
+    nodes: [
+      {
+        id: "ob-bus",
+        type: "umlNode",
+        position: { x: 64, y: 128 },
+        data: {
+          componentType: "uml-service",
+          label: "EventBus",
+          config: {
+            stereotype: "service",
+            fields: ["- listeners: EventListener[]"],
+            methods: ["+ subscribe(l: EventListener): void", "+ publish(evt: DomainEvent): void"],
+          },
+        },
+      },
+      {
+        id: "ob-iface",
+        type: "umlNode",
+        position: { x: 384, y: 128 },
+        data: {
+          componentType: "uml-interface",
+          label: "EventListener",
+          config: {
+            stereotype: "interface",
+            fields: [],
+            methods: ["+ onEvent(evt: DomainEvent): void"],
+          },
+        },
+      },
+      {
+        id: "ob-audit",
+        type: "umlNode",
+        position: { x: 688, y: 48 },
+        data: {
+          componentType: "uml-class",
+          label: "AuditLogListener",
+          config: {
+            stereotype: "class",
+            fields: ["- sinkUrl: string"],
+            methods: ["+ onEvent(evt: DomainEvent): void"],
+          },
+        },
+      },
+      {
+        id: "ob-hook",
+        type: "umlNode",
+        position: { x: 688, y: 208 },
+        data: {
+          componentType: "uml-class",
+          label: "WebhookListener",
+          config: {
+            stereotype: "class",
+            fields: ["- endpoint: string", "- retryLimit: int"],
+            methods: ["+ onEvent(evt: DomainEvent): void"],
+          },
+        },
+      },
+    ],
+    edges: [
+      { id: "obe-1", source: "ob-bus", target: "ob-iface", label: "Aggregation", type: "smoothstep" },
+      { id: "obe-2", source: "ob-audit", target: "ob-iface", label: "Implements", type: "smoothstep" },
+      { id: "obe-3", source: "ob-hook", target: "ob-iface", label: "Implements", type: "smoothstep" },
+    ],
+  },
 ];

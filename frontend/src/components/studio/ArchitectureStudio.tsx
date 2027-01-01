@@ -35,7 +35,9 @@ import {
   Calculator,
   CheckCircle2,
   ClipboardCopy,
+  Code2,
   Command,
+  Copy,
   Download,
   Eraser,
   Eye,
@@ -103,6 +105,11 @@ import {
   generateMarkdownDesignDoc,
   generateMermaidDiagram,
 } from "./mermaid-export";
+import {
+  generateCodeFromUml,
+  UML_CODE_LANGUAGES,
+  UmlCodeLanguage,
+} from "./uml-codegen";
 import { FALLBACK_COMPONENTS, validateLocally } from "./fallback-catalog";
 import { RunConsole } from "./RunConsole";
 
@@ -128,6 +135,7 @@ interface ArchitectureStudioProps {
   initialLayers?: LayerItem[];
   problemContext?: string;
   compact?: boolean;
+  fillHeight?: boolean;
   onSaved?: (archId: string) => void;
   onSubmitSolution?: (nodes: Node[], edges: Edge[]) => Promise<void>;
   submitLabel?: string;
@@ -162,6 +170,7 @@ export function ArchitectureStudio({
   initialLayers = DEFAULT_LAYERS,
   problemContext = "",
   compact = false,
+  fillHeight = false,
   onSaved,
   onSubmitSolution,
   submitLabel = "Submit Solution",
@@ -237,9 +246,15 @@ export function ArchitectureStudio({
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [versions, setVersions] = useState<ArchitectureVersion[]>([]);
   const [rightTab, setRightTab] = useState<
-    "inspector" | "validation" | "sizing" | "layers"
+    "inspector" | "validation" | "sizing" | "code" | "layers"
   >("inspector");
+  const [codeLang, setCodeLang] = useState<UmlCodeLanguage>("typescript");
   const [submitting, setSubmitting] = useState(false);
+
+  const generatedUmlCode = useMemo(
+    () => (mode === "LLD" ? generateCodeFromUml(nodes, edges, codeLang) : ""),
+    [mode, nodes, edges, codeLang]
+  );
 
   const isDark = theme === "dark";
 
@@ -254,6 +269,8 @@ export function ArchitectureStudio({
     setRunResult(null);
     setConsoleOpen(false);
     if (mode === "LLD" && rightTab === "sizing") {
+      setRightTab("code");
+    } else if (mode === "HLD" && rightTab === "code") {
       setRightTab("inspector");
     }
   }, [propArchId, initialTitle, initialNodes, initialEdges, mode, rightTab, setNodes, setEdges]);
@@ -267,8 +284,16 @@ export function ArchitectureStudio({
   });
 
   const components = useMemo(() => {
-    if (apiComponents && apiComponents.length > 0) return apiComponents;
-    return FALLBACK_COMPONENTS.filter((c) => c.kind === mode);
+    const fallbacks = FALLBACK_COMPONENTS.filter((c) => c.kind === mode);
+    if (apiComponents && apiComponents.length > 0) {
+      if (mode === "LLD") {
+        const existingIds = new Set(apiComponents.map((c) => c.id));
+        const extras = fallbacks.filter((c) => !existingIds.has(c.id));
+        return [...apiComponents, ...extras];
+      }
+      return apiComponents;
+    }
+    return fallbacks;
   }, [apiComponents, mode]);
 
   const componentMap = useMemo(() => {
@@ -1073,6 +1098,7 @@ export function ArchitectureStudio({
         : ([
             { id: "inspector", label: "Inspector" },
             { id: "validation", label: "Rules" },
+            { id: "code", label: "Code" },
             { id: "layers", label: "Layers" },
           ] as const),
     [mode]
@@ -1088,7 +1114,7 @@ export function ArchitectureStudio({
   return (
     <div
       className={`flex flex-col rounded-xl border border-zinc-200 dark:border-zinc-800 bg-[#fafafa] dark:bg-[#09090b] overflow-hidden shadow-xs ${
-        compact ? "h-[700px]" : "h-[calc(100vh-4.5rem)]"
+        fillHeight ? "h-full" : compact ? "h-[700px]" : "h-[calc(100vh-4.5rem)]"
       }`}
     >
       {/* ================= TOP STUDIO TOOLBAR ================= */}
@@ -2452,6 +2478,94 @@ export function ArchitectureStudio({
                     <Play className="h-3 w-3 fill-current" />
                     Simulate Peak ({capacityEstimate.peakTotalRps.toLocaleString()} RPS)
                   </button>
+                </div>
+              )}
+
+              {rightTab === "code" && mode === "LLD" && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-semibold text-zinc-500 uppercase tracking-wider flex items-center gap-1.5">
+                      <Code2 className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                      Live UML → Code
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(generatedUmlCode);
+                            pushToast({
+                              title: `Copied ${codeLang} code`,
+                              variant: "success",
+                            });
+                          } catch {
+                            pushToast({
+                              title: "Could not access clipboard",
+                              variant: "error",
+                            });
+                          }
+                        }}
+                        title="Copy generated code"
+                        className="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
+                      >
+                        <Copy className="h-3 w-3" />
+                        Copy
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const meta =
+                            UML_CODE_LANGUAGES.find((l) => l.id === codeLang) ||
+                            UML_CODE_LANGUAGES[0];
+                          const slugName =
+                            title.toLowerCase().replace(/[^a-z0-9]+/g, "-") ||
+                            "lld-design";
+                          const blob = new Blob([generatedUmlCode], {
+                            type: "text/plain",
+                          });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement("a");
+                          a.href = url;
+                          a.download = `${slugName}.${meta.ext}`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                        }}
+                        title="Download source file"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
+                      >
+                        <Download className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-0.5">
+                    {UML_CODE_LANGUAGES.map((l) => (
+                      <button
+                        key={l.id}
+                        type="button"
+                        onClick={() => setCodeLang(l.id)}
+                        className={`rounded-md py-1 font-mono text-[10px] font-medium transition-colors cursor-pointer ${
+                          codeLang === l.id
+                            ? "bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-2xs"
+                            : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
+                        }`}
+                      >
+                        {l.label === "TypeScript" ? "TS" : l.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <pre className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#09090b] p-3 font-mono text-[11px] leading-relaxed text-zinc-800 dark:text-zinc-200 max-h-[520px] overflow-y-auto">
+                    {generatedUmlCode}
+                  </pre>
+
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                    Synced live from your UML classes, interfaces, enums, and{" "}
+                    <span className="font-mono text-zinc-700 dark:text-zinc-300">
+                      Implements / Inheritance / Composition
+                    </span>{" "}
+                    edges.
+                  </p>
                 </div>
               )}
 

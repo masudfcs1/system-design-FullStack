@@ -267,33 +267,115 @@ export function SystemNode({ data, selected }: NodeProps) {
   );
 }
 
+function UmlMemberRow({
+  line,
+  isMethod = false,
+}: {
+  line: string;
+  isMethod?: boolean;
+}) {
+  const trimmed = line.trim();
+  const first = trimmed.charAt(0);
+  const hasVis = first === "+" || first === "-" || first === "#";
+  const body = hasVis ? trimmed.slice(1).trim() : trimmed;
+  const visColor =
+    first === "+"
+      ? "text-emerald-600 dark:text-emerald-400"
+      : first === "-"
+      ? "text-rose-600 dark:text-rose-400"
+      : first === "#"
+      ? "text-amber-600 dark:text-amber-400"
+      : "text-zinc-400";
+
+  return (
+    <div className="flex items-baseline gap-1.5 font-mono text-[10px] leading-relaxed">
+      {hasVis && (
+        <span className={`font-bold shrink-0 w-2.5 text-center ${visColor}`}>
+          {first}
+        </span>
+      )}
+      <span
+        className={
+          isMethod
+            ? "text-zinc-900 dark:text-zinc-100"
+            : "text-zinc-600 dark:text-zinc-300"
+        }
+      >
+        {body}
+      </span>
+    </div>
+  );
+}
+
 export function UmlNode({ data, selected }: NodeProps) {
   const d = (data || {}) as Record<string, unknown>;
   const label = String(d.label || "ClassName");
   const config = (d.config || {}) as Record<string, unknown>;
-  const stereotype = String(config.stereotype || "class");
+  const stereotype = String(config.stereotype || "class").toLowerCase();
   const fields = Array.isArray(config.fields)
-    ? (config.fields as string[])
+    ? (config.fields as string[]).filter((s) => s.trim().length > 0)
+    : stereotype === "interface"
+    ? []
     : ["- id: string"];
   const methods = Array.isArray(config.methods)
-    ? (config.methods as string[])
+    ? (config.methods as string[]).filter((s) => s.trim().length > 0)
+    : stereotype === "enum"
+    ? []
     : ["+ execute(): void"];
   const simMetric = d.simMetric as NodeSimMetric | undefined;
+
+  const stereoStyles: Record<
+    string,
+    { border: string; headerBg: string; badge: string }
+  > = {
+    interface: {
+      border: "border-emerald-300/90 dark:border-emerald-500/45",
+      headerBg: "bg-emerald-50/70 dark:bg-emerald-500/10",
+      badge: "text-emerald-700 dark:text-emerald-400",
+    },
+    abstract: {
+      border: "border-amber-300/90 dark:border-amber-500/45",
+      headerBg: "bg-amber-50/70 dark:bg-amber-500/10",
+      badge: "text-amber-700 dark:text-amber-400",
+    },
+    enum: {
+      border: "border-zinc-300 dark:border-zinc-700",
+      headerBg: "bg-zinc-100/90 dark:bg-zinc-800/80",
+      badge: "text-zinc-600 dark:text-zinc-300",
+    },
+    service: {
+      border: "border-blue-300/90 dark:border-blue-500/45",
+      headerBg: "bg-blue-50/70 dark:bg-blue-500/10",
+      badge: "text-blue-700 dark:text-blue-400",
+    },
+    controller: {
+      border: "border-blue-300/90 dark:border-blue-500/45",
+      headerBg: "bg-blue-50/70 dark:bg-blue-500/10",
+      badge: "text-blue-700 dark:text-blue-400",
+    },
+    repository: {
+      border: "border-cyan-300/90 dark:border-cyan-500/45",
+      headerBg: "bg-cyan-50/70 dark:bg-cyan-500/10",
+      badge: "text-cyan-700 dark:text-cyan-400",
+    },
+  };
+
+  const style = stereoStyles[stereotype] || {
+    border: "border-zinc-200 dark:border-zinc-800",
+    headerBg: "bg-zinc-50 dark:bg-zinc-900/90",
+    badge: "text-blue-600 dark:text-blue-400",
+  };
 
   const accent =
     simMetric?.health === "critical"
       ? "border-rose-500 ring-2 ring-rose-500/20"
       : simMetric?.health === "degraded"
       ? "border-amber-500 ring-2 ring-amber-500/20"
-      : stereotype === "interface"
-      ? "border-blue-300 dark:border-blue-500/50"
-      : stereotype === "abstract"
-      ? "border-amber-300 dark:border-amber-500/50"
-      : "border-zinc-200 dark:border-zinc-800";
+      : style.border;
 
   return (
     <div
-      className={`min-w-[205px] rounded-xl border bg-white dark:bg-[#141418] shadow-[0_2px_10px_-4px_rgba(0,0,0,0.1)] dark:shadow-xl overflow-hidden ${
+      className={`min-w-[220px] max-w-[290px] rounded-xl border bg-white dark:bg-[#141418] shadow-[0_2px_10px_-4px_rgba(0,0,0,0.08)] dark:shadow-xl overflow-hidden transition-all ${
         selected
           ? "ring-2 ring-blue-500/30 border-blue-600 dark:border-blue-400"
           : accent
@@ -311,11 +393,17 @@ export function UmlNode({ data, selected }: NodeProps) {
         className="!w-2.5 !h-2.5 !bg-blue-600 dark:!bg-blue-400 !border-2 !border-white dark:!border-[#141418]"
       />
 
-      <div className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/90 px-3 py-2 text-center relative">
-        <div className="text-[10px] font-mono text-blue-600 dark:text-blue-400">
+      <div
+        className={`border-b border-zinc-200/80 dark:border-zinc-800 px-3 py-2 text-center relative ${style.headerBg}`}
+      >
+        <div className={`text-[10px] font-mono font-medium ${style.badge}`}>
           &laquo;{stereotype}&raquo;
         </div>
-        <div className="text-xs font-bold text-zinc-950 dark:text-white">
+        <div
+          className={`text-xs font-bold text-zinc-950 dark:text-white tracking-tight ${
+            stereotype === "abstract" || stereotype === "interface" ? "italic" : ""
+          }`}
+        >
           {label}
         </div>
         {simMetric && (
@@ -334,27 +422,28 @@ export function UmlNode({ data, selected }: NodeProps) {
       </div>
 
       {fields.length > 0 && (
-        <div className="border-b border-zinc-100 dark:border-zinc-800 px-3 py-1.5 space-y-0.5">
+        <div className="border-b border-zinc-100 dark:border-zinc-800/90 px-3 py-2 space-y-0.5">
           {fields.map((f, i) => (
-            <div
-              key={i}
-              className="font-mono text-[10px] text-zinc-600 dark:text-zinc-300"
-            >
-              {f}
-            </div>
+            <UmlMemberRow key={i} line={f} />
           ))}
         </div>
       )}
 
-      <div className="px-3 py-1.5 space-y-0.5">
-        {methods.map((m, i) => (
-          <div
-            key={i}
-            className="font-mono text-[10px] text-blue-700 dark:text-blue-300"
-          >
-            {m}
-          </div>
-        ))}
+      {methods.length > 0 && (
+        <div className="px-3 py-2 space-y-0.5">
+          {methods.map((m, i) => (
+            <UmlMemberRow key={i} line={m} isMethod />
+          ))}
+        </div>
+      )}
+
+      <div className="border-t border-zinc-100 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-900/50 px-3 py-1 flex items-center justify-between font-mono text-[9px] text-zinc-400 dark:text-zinc-500">
+        <span>
+          {stereotype === "enum"
+            ? `${fields.length} values`
+            : `${fields.length} attr · ${methods.length} ops`}
+        </span>
+        <span className="uppercase">{stereotype}</span>
       </div>
 
       <Handle
