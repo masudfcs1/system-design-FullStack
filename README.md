@@ -7,73 +7,94 @@
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![React Flow](https://img.shields.io/badge/React_Flow-XYFlow-FF0072)](https://reactflow.dev/)
 
-> **Design Systems. Understand Failures. Engineer at Scale.**
-> A production-grade, full-stack System Design Engineering Academy combining an interactive **HLD Studio**, **LLD & UML Studio**, **Deterministic Incident Simulation Lab**, **Top 100 Company-Tagged System Design Challenges**, **Structured Courses & Quizzes**, **AI Mock Interview Coach**, and a **Role-Based Admin Console**.
+> **Design systems. Debug real failures. Engineer at scale.**
+> A production-grade, full-stack System Design Engineering Academy combining an interactive **HLD Studio with Live Traffic Simulation**, **LLD & UML Studio**, **Deterministic Incident Simulation Lab**, **Top 100 Company-Tagged System Design Challenges**, **Structured Courses & Quizzes**, **AI Mock Interview Coach**, and an **Enterprise Role-Based Admin Console** — crafted with a unified **Day (Light) & Dark Mode** engineering UI.
 
 ### Project Topics & Tags
 `system-design` · `distributed-systems` · `high-level-design` · `low-level-design` · `incident-simulation` · `nextjs` · `golang` · `prisma` · `postgresql` · `react-flow` · `tailwindcss` · `rbac` · `system-architecture` · `mock-interview` · `software-engineering`
 
 ---
 
-## Visual Tour (Live Application Screenshots)
+## Visual Tour (Updated UI Screenshots)
 
-### Landing Page & Live Simulation Preview
-![SystemForge Landing Page](docs/images/landing.png)
+### Landing Page — Dark Mode & Day (Light) Mode
+> Editorial Swiss/architectural UI with custom geometric **SystemForge** brand mark, persistent Day/Dark mode, interactive live topology simulator (`Baseline`, `Cache Storm`, `Mitigated`), and a 4-studio workbench preview.
 
-### Interactive High-Level Design (HLD) Studio
-> Drag-and-drop 30+ components, edit Redis/DB/Gateway properties, manage layers, detect SPOFs deterministically, version snapshots, and export PNG / SVG / PDF / JSON.
-![HLD Architecture Studio](docs/images/hld-studio.png)
+| Dark Mode | Day (Light) Mode |
+| :---: | :---: |
+| ![SystemForge Landing Page Dark](docs/images/landing.png) | ![SystemForge Landing Page Light](docs/images/landing-light.png) |
 
-### Top 100 System Design Problems (Category & Company Tagged: Google, Meta, Amazon, Netflix, Uber, Stripe, OpenAI...)
+### Interactive HLD Studio — Live `Run` Simulation & Telemetry Console (Dark & Day Modes)
+> Click **Run** (`⌘Enter`) to execute deterministic traffic & capacity simulation (`Normal 2.5k`, `Peak 15k`, `Spike 45k`, `Chaos Fault`, or `Custom RPS`), inspect live per-node RPS/latency/utilization overlays, use the **⌘K Command Palette**, **Capacity Sizing Calculator**, **Auto-Layout (`LR`/`TB`)**, **Starter Templates**, and export clean **PNG / SVG / PDF / JSON / Mermaid / Markdown**.
+
+| Dark Mode (Live Run Active) | Day (Light) Mode (Live Run Active) |
+| :---: | :---: |
+| ![HLD Studio Dark Mode](docs/images/hld-studio.png) | ![HLD Studio Light Mode](docs/images/hld-studio-light.png) |
+
+### Enterprise Admin & RBAC Console (`/admin`)
+> Grouped sidebar navigation (*Operations*, *Catalog*, *Infrastructure*), hairline KPI strip, theme-aware 7-day activity chart, live Audit Trail, interactive PostgreSQL RBAC Permission Matrix, User & Subscription management, AI model configs, and Support Tickets.
+![Admin Console](docs/images/admin-console.png)
+
+### Learner Engineering Dashboard (`/dashboard`)
+![Learner Dashboard](docs/images/dashboard.png)
+
+### Top 100 System Design Problems (Company & Category Tagged)
 ![Top 100 System Design Problems](docs/images/top100-problems.png)
 
 ### Real-World Incident Simulation Lab (15 Production Outage Scenarios)
 ![Incident Simulation Lab](docs/images/incident-lab.png)
 
-### Low-Level Design (LLD) & UML Class Studio
+### Low-Level Design (LLD) & UML Class Studio (`/lld`)
 ![LLD UML Studio](docs/images/lld-studio.png)
 
 ### Structured Courses & Learning Academy (8 Courses, 56 Lessons, 32 Quizzes)
 ![Courses Academy](docs/images/courses.png)
 
-### AI Mock System Design Interview & Architecture Coach
+### AI Mock System Design Interview & Architecture Coach (`/interview`)
 ![AI Mock Interview](docs/images/ai-interview.png)
 
-### Instant 1-Click Demo Dashboard & Role Login
+### Instant 1-Click Demo Role Login (`/login`)
 ![Demo Login & Roles](docs/images/login-demo.png)
 
 ---
 
 ## Core Modules & Features
 
-1. **Interactive HLD Studio (`/studio`)**
-   - React Flow (`@xyflow/react`) canvas with 30+ searchable infrastructure, database, messaging, storage, architecture, observability, and cloud components.
-   - Drag-and-drop & click-to-add, directional animated protocol edges, multi-layer visibility, resizable VPC/service boundary groups, sticky-note annotations, undo/redo (`Ctrl+Z`/`Ctrl+Y`), copy/paste (`Ctrl+C`/`Ctrl+V`), right-click context menu, autosave, and snapshot version restore.
-   - Dynamic Component Inspector (Redis cache strategy, eviction policy, TTL, replication, persistence, DB read replicas & pooling).
-   - Deterministic Architecture Validator (`POST /api/v1/studio/validate`) detecting SPOFs, missing caching, missing load balancing, direct Client→DB edges, missing observability, and orphan components.
-   - Export diagrams as **PNG, SVG, PDF, and JSON**, plus **JSON Import**.
+1. **Interactive HLD Studio & Live Simulation Runner (`/studio`)**
+   - **Live `Run` Button (`⌘/Ctrl + Enter`) & Telemetry Console**: Deterministic topological traffic simulator with load profiles (`Normal · 2.5k RPS`, `Peak · 15k RPS`, `Spike · 45k RPS`, `Chaos · Node Fault`, and `Custom RPS`). Models replicas, Redis cache read offload, PostgreSQL read replicas/sharding, Kafka partitions, diamond-DAG traffic conservation, and out-of-band observability sidecars.
+   - **Inline Canvas Telemetry & Bottom Console**: Displays live per-node RPS, p95 latency, utilization bars, health rings, animated load-colored edges, estimated monthly cloud cost, filterable trace logs, and one-click bottleneck locate.
+   - **Professional Diagramming Toolkit**:
+     - **Quick-Add Command Palette (`⌘K` / `/`)** for keyboard-first component insertion, template loading, and actions.
+     - **Back-of-the-Envelope Capacity Estimator (`Sizing` tab)**: Compute Avg/Peak QPS, Bandwidth, Storage TB, and Hot Cache RAM from DAU, with one-click **Simulate Peak RPS**.
+     - **Topological Auto-Layout (`LR` / `TB`)**, **Starter Templates**, **Multi-Select Alignment & Distribution Bar**, **Select (`V`) / Pan (`H`)**, **Snap-to-Grid (`16px`)**, **Grid Switcher** (Dots / Lines / Clean), **Undoable Clear Canvas**, **Focus Mode (`⌘\`)**, and **Keyboard Shortcuts (`?`)**.
+   - **Deterministic Architecture Validator (`POST /api/v1/studio/validate`)** with offline local fallback detecting SPOFs, missing caching, missing load balancing, direct Client→DB edges, missing observability, and orphan components.
+   - **Publication-Grade Exports**: Clean UI-free **PNG, SVG, PDF**, **JSON Import/Export**, **Copy Mermaid (`flowchart LR` / `classDiagram`)**, and **Markdown Design Doc (`.md`)**.
 
-2. **Low-Level Design & UML Studio (`/lld`)**
-   - UML Class / Interface / Abstract / Enum editor with Inheritance, Composition, Aggregation, Association, and Implements edges.
+2. **Full-App Persistent Day (Light) & Dark Mode**
+   - Seamless, zero-flash **Day & Dark Mode** persisted in `localStorage` (`sf-theme`) with OS preference detection across all 23 routes, including Landing, HLD/LLD Studios, React Flow canvas/minimap/controls, Admin Console, Recharts graphs, and Auth flows.
+   - Custom geometric **SystemForge** SVG brand mark in the navbar, footer, and Chrome browser tab (`icon.svg` + `apple-icon`).
+
+3. **Low-Level Design & UML Studio (`/lld`)**
+   - UML Class / Interface / Abstract / Enum editor with Inheritance, Composition, Aggregation, Association, and Implements edges, plus live **Run** SOLID & unimplemented-interface contract verification.
    - SOLID principles & Design Pattern library + LLD problems with TypeScript, Go, Python, and Java code examples.
 
-3. **Real-World Incident Simulation Lab (`/incidents`)**
+4. **Real-World Incident Simulation Lab (`/incidents`)**
    - 15 deterministic outage scenarios (Database Overload, Redis Cache Failure, API Gateway Bottleneck, Flash-Sale Traffic Spike, Kafka Consumer Lag, Replication Lag, Regional Outage, Cross-AZ Latency, OOM, Payment Outage, Distributed Lock Contention, Queue Backlog, CDN Failure, Cascading Failure, L7 DDoS).
-   - Live service-health topology, Recharts telemetry graphs (throughput, p95 latency, error rate, DB pool %, cache hit ratio), streaming logs, remediation controls, and post-mortem evaluation scorecards..
+   - Live service-health topology, theme-aware Recharts telemetry graphs, streaming logs, remediation controls, and post-mortem evaluation scorecards.
 
-4. **Top 100 System Design Problems (`/problems`)**
+5. **Top 100 System Design Problems (`/problems`)**
    - **100 curated HLD (78) & LLD (22) challenges** ranked `#1..#100`, organized by category and tagged with top engineering companies (`Google`, `Meta`, `Amazon`, `Netflix`, `Uber`, `Stripe`, `Microsoft`, `Apple`, `Cloudflare`, `Datadog`, `OpenAI`, `Airbnb`, `LinkedIn`, `Discord`, `Spotify`).
-   - Progressive hint system (with score penalty tracking), embedded Studio canvas submission & grading, personal notes, bookmarks, and reference editorials.
+   - Progressive hint system, embedded Studio canvas with full Run & Sizing tools, personal notes, bookmarks, and official reference editorials.
 
-5. **Courses & Instructor Studio (`/learn`, `/courses`, `/instructor`)**
+6. **Courses & Instructor Studio (`/learn`, `/courses`, `/instructor`)**
    - 8 structured courses, 56 lessons, and 32 checkpoint quizzes with enrollment tracking, lesson notes/bookmarks, certificates, and an Instructor Course Authoring Studio.
 
-6. **AI Mock Interview & Assistant (`/interview`)**
+7. **AI Mock Interview & Assistant (`/interview`)**
    - 10 company-calibrated interview loops with live countdown timer, capacity estimator, stage progression, dialogue, embedded canvas, and 9-axis scorecard.
    - Supports OpenAI (`OPENAI_API_KEY`) or Gemini (`GEMINI_API_KEY`), with transparent fallback to the **Deterministic Architecture Analyzer** (`providerMode: "DETERMINISTIC"`).
 
-7. **Role-Based Admin & Super Admin Console (`/admin`)**
-   - Interactive **RBAC Permission Matrix** across `USER`, `PREMIUM_USER`, `INSTRUCTOR`, `ADMIN`, and `SUPER_ADMIN` with 14+ seeded permissions and Super Admin protection boundaries.
+8. **Enterprise Role-Based Admin & Super Admin Console (`/admin`)**
+   - Grouped sidebar layout (*Operations*, *Catalog*, *Infrastructure*) with interactive **RBAC Permission Matrix** across `USER`, `PREMIUM_USER`, `INSTRUCTOR`, `ADMIN`, and `SUPER_ADMIN`.
    - User management (search, filter, role assignment, subscription grants `FREE`/`PRO`/`TEAM`, suspend/reactivate, activity inspector), Course/Problem/Incident builders & publish toggles, AI provider/prompt configuration, Coupons, Announcements, Support Tickets, Billing/Payments, and Audit Logs.
 
 ---
@@ -81,7 +102,7 @@
 ## Architecture & Repository Structure
 
 ```text
-System Design- FullStack/
+system-design-FullStack/
 ├── backend-Go/                  # Modular Go REST API (Chi + Prisma ORM)
 │   ├── cmd/server/main.go       # Server entrypoint & graceful shutdown
 │   ├── internal/
@@ -98,20 +119,27 @@ System Design- FullStack/
 │   │   ├── router/              # Global Chi router & /api/v1 module registration
 │   │   ├── seed/                # Idempotent Top 100, Courses, Incidents & RBAC seeder
 │   │   ├── simulation/          # Deterministic 15-scenario Incident Simulation Engine
-│   │   ├── studio/              # 30+ HLD/LLD components, validation engine, versioning
+│   │   ├── studio/              # 30+ HLD/LLD components, validation engine, versioning & tests
 │   │   └── user/                # User domain CRUD
 │   ├── pkg/                     # Config, errors, JWT, Pino-style logger, RBAC/Auth/CORS
 │   ├── prisma/schema.prisma     # Full relational + JSONB PostgreSQL schema
 │   └── .env.example             # Backend environment template
 ├── frontend/                    # Next.js 15 App Router frontend
-│   ├── src/app/                 # All 22 routes (Studio, LLD, Incidents, Problems, Admin...)
-│   ├── src/components/          # Reusable UI primitives, Studio canvas, Admin tabs
+│   ├── src/app/                 # All 23 routes + custom icon.svg & apple-icon.tsx
+│   ├── src/components/
+│   │   ├── admin/               # RBAC matrix, Content & Platform admin tabs
+│   │   ├── landing/             # Interactive hero topology simulator, 4-studio workbench, FAQ
+│   │   ├── layout/              # Theme-aware Navbar & Footer with BrandLogo
+│   │   ├── studio/              # ArchitectureStudio, RunConsole, simulation-engine, layout-utils,
+│   │   │                        # capacity-estimator, mermaid-export, templates, fallback-catalog,
+│   │   │                        # & __tests__/studio.test.ts
+│   │   └── ui/                  # Day/Dark primitives & custom geometric BrandLogo
 │   ├── src/lib/                 # Typed API client, Prisma JSON hydration, types
-│   ├── src/store/               # Zustand auth & toast stores
-│   └── .env.example             # Frontend environment template
-├── docs/images/                 # Application screenshots
+│   ├── src/store/               # Zustand auth, theme (Day/Dark), & toast stores
+│   └── next.config.ts           # Isolated .next (dev) vs .next-prod (build) output dirs
+├── docs/images/                 # Up-to-date Retina UI screenshots (Dark & Day modes)
 ├── scripts/run-all.mjs          # Cross-platform single-command orchestrator
-├── package.json                 # Root scripts (`npm run dev`, `build`, `start`, `test`)
+├── package.json                 # Root monorepo scripts (`dev`, `setup`, `build`, `start`, `test`)
 ├── Makefile                     # Root Make targets
 ├── dev.ps1                      # Windows PowerShell single-command launcher
 └── README.md
@@ -121,8 +149,8 @@ System Design- FullStack/
 
 ## Prerequisites
 
-- **Go**: `1.22+` (verified on `go1.27.0`)
-- **Node.js**: `20.12+`
+- **Go**: `1.22+` (verified on `go1.27.1`)
+- **Node.js**: `20.12+` (verified on `v24.16.0`)
 - **npm**: `10+`
 - **PostgreSQL**: Local PostgreSQL 15+ or Neon PostgreSQL
 
@@ -142,7 +170,7 @@ Copy `backend-Go/.env.example` to `backend-Go/.env`:
 - `AI_DEFAULT_PROVIDER=DETERMINISTIC` (or `OPENAI` / `GEMINI` with `OPENAI_API_KEY` / `GEMINI_API_KEY`)
 
 ### 2. Frontend (`frontend/.env.local`)
-Copy `frontend/.env.example` to `frontend/.env.local`:
+Optional (defaults to `http://localhost:8080/api/v1`):
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1
 NEXT_PUBLIC_APP_NAME=SystemForge
@@ -190,6 +218,6 @@ Password for all pre-seeded accounts: `Password123!`
 ## Testing & Verification
 
 ```bash
-# Run Go backend tests + Frontend TypeScript & ESLint checks
+# Run Go backend tests + Frontend Studio unit tests + TypeScript & ESLint checks
 npm run test
 ```
