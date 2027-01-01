@@ -59,7 +59,7 @@
 
 3. **Real-World Incident Simulation Lab (`/incidents`)**
    - 15 deterministic outage scenarios (Database Overload, Redis Cache Failure, API Gateway Bottleneck, Flash-Sale Traffic Spike, Kafka Consumer Lag, Replication Lag, Regional Outage, Cross-AZ Latency, OOM, Payment Outage, Distributed Lock Contention, Queue Backlog, CDN Failure, Cascading Failure, L7 DDoS).
-   - Live service-health topology, Recharts telemetry graphs (throughput, p95 latency, error rate, DB pool %, cache hit ratio), streaming logs, remediation controls, and post-mortem evaluation scorecards.
+   - Live service-health topology, Recharts telemetry graphs (throughput, p95 latency, error rate, DB pool %, cache hit ratio), streaming logs, remediation controls, and post-mortem evaluation scorecards..
 
 4. **Top 100 System Design Problems (`/problems`)**
    - **100 curated HLD (78) & LLD (22) challenges** ranked `#1..#100`, organized by category and tagged with top engineering companies (`Google`, `Meta`, `Amazon`, `Netflix`, `Uber`, `Stripe`, `Microsoft`, `Apple`, `Cloudflare`, `Datadog`, `OpenAI`, `Airbnb`, `LinkedIn`, `Discord`, `Spotify`).
